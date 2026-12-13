@@ -1,7 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from app.core.security import get_current_uid, get_current_user
+from app.core.security import get_current_user, is_admin_claims
 from app.repositories import users_repo
-from app.schemas.users import ProfileResponse, ProfileUpdate
+from app.schemas.users import (
+    ProfileResponse,
+    ProfileUpdate,
+    SubscriptionInfo,
+    SubscriptionUpdateRequest,
+)
 
 router = APIRouter(prefix="/me", tags=["users"])
 
@@ -10,15 +15,17 @@ router = APIRouter(prefix="/me", tags=["users"])
 def get_my_profile(
     user: dict = Depends(get_current_user),
 ) -> dict:
-    """Retrieve profile of the current authenticated user."""
+    """Retrieve profile + subscription tier + admin claim status of current user."""
     uid = user["uid"]
-    profile = users_repo.get_profile(uid)
+    admin_flag = is_admin_claims(user)
+    profile = users_repo.get_profile(uid, is_admin=admin_flag)
     if not profile:
         profile = users_repo.get_or_create_profile(
             uid=uid,
             email=user.get("email"),
             display_name=user.get("name") or user.get("display_name"),
             photo_url=user.get("picture"),
+            is_admin=admin_flag,
         )
     return profile
 
@@ -28,28 +35,42 @@ def sync_my_profile(
     body: ProfileUpdate,
     user: dict = Depends(get_current_user),
 ) -> dict:
-    """Ensure user profile exists and optionally update fields."""
+    """Ensure user profile exists in Firestore and optionally sync basic display fields."""
     uid = user["uid"]
+    admin_flag = is_admin_claims(user)
     profile = users_repo.get_or_create_profile(
         uid=uid,
         email=user.get("email"),
         display_name=body.display_name or user.get("name"),
         photo_url=body.photo_url or user.get("picture"),
+        is_admin=admin_flag,
     )
-    updates = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
-    if updates:
-        profile = users_repo.update_profile(uid, updates) or profile
+    updates = {
+        k: v
+        for k, v in body.model_dump(exclude_unset=True).items()
+        if v is not None and v != ""
+    }
+    # Only backfill display_name/photo_url if currently blank so user edits aren't overwritten
+    safe_sync = {}
+    if updates.get("display_name") and not profile.get("display_name"):
+        safe_sync["display_name"] = updates["display_name"]
+    if updates.get("photo_url") and not profile.get("photo_url"):
+        safe_sync["photo_url"] = updates["photo_url"]
+    if safe_sync:
+        profile = users_repo.update_profile(uid, safe_sync, is_admin=admin_flag) or profile
     return profile
 
 
 @router.patch("", response_model=ProfileResponse)
 def update_my_profile(
     body: ProfileUpdate,
-    uid: str = Depends(get_current_uid),
+    user: dict = Depends(get_current_user),
 ) -> dict:
-    """Update profile fields (name, city, age, bio, etc.)."""
-    updates = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
-    updated = users_repo.update_profile(uid, updates)
+    """Update permitted profile fields (display_name, city, age, bio, photo_url)."""
+    uid = user["uid"]
+    admin_flag = is_admin_claims(user)
+    updates = body.model_dump(exclude_unset=True)
+    updated = users_repo.update_profile(uid, updates, is_admin=admin_flag)
     if not updated:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -57,3 +78,27 @@ def update_my_profile(
         )
     return updated
 
+
+@router.get("/subscription", response_model=SubscriptionInfo)
+def get_my_subscription(user: dict = Depends(get_current_user)) -> dict:
+    """Get current user's active subscription tier and limits."""
+    return users_repo.get_user_subscription(user["uid"])
+
+
+@router.post("/subscription", response_model=ProfileResponse)
+def update_my_subscription(
+    body: SubscriptionUpdateRequest,
+    user: dict = Depends(get_current_user),
+) -> dict:
+    """
+    Upgrade to Pro (Launch Offer ₹0/mo, regularly ₹100/mo) or switch back to Free tier.
+    """
+    uid = user["uid"]
+    admin_flag = is_admin_claims(user)
+    return users_repo.update_subscription(
+        uid=uid,
+        tier=body.tier,
+        email=user.get("email"),
+        display_name=user.get("name"),
+        is_admin=admin_flag,
+    )

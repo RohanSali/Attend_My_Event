@@ -33,7 +33,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           echo "prefix=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
@@ -87,6 +86,16 @@ jobs:
             VITE_FIREBASE_MESSAGING_SENDER_ID=${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
             VITE_FIREBASE_APP_ID=${{ vars.VITE_FIREBASE_APP_ID }}
             VITE_FIREBASE_MEASUREMENT_ID=${{ vars.VITE_FIREBASE_MEASUREMENT_ID }}
+            VITE_FREE_TIER_RADIUS_METERS=${{ vars.FREE_TIER_RADIUS_METERS || '200' }}
+            VITE_PRO_TIER_RADIUS_METERS=${{ vars.PRO_TIER_RADIUS_METERS || '1000' }}
+            VITE_FREE_TIER_MAX_ACTIVE_EVENTS=${{ vars.FREE_TIER_MAX_ACTIVE_EVENTS || '3' }}
+            VITE_PRO_ORIGINAL_PRICE_INR=${{ vars.PRO_ORIGINAL_PRICE_INR || '100' }}
+            VITE_PRO_OFFER_PRICE_INR=${{ vars.PRO_OFFER_PRICE_INR || '0' }}
+            VITE_AREA_CLUSTER_DIAMETER_METERS=${{ vars.AREA_CLUSTER_DIAMETER_METERS || '20' }}
+            VITE_MAX_EVENTS_IN_AREA_CLUSTER=${{ vars.MAX_EVENTS_IN_AREA_CLUSTER || '5' }}
+            VITE_ENDED_EVENT_GRACE_HOURS=${{ vars.ENDED_EVENT_GRACE_HOURS || '3' }}
+            VITE_STARTING_SOON_THRESHOLD_MINUTES=${{ vars.STARTING_SOON_THRESHOLD_MINUTES || '45' }}
+            VITE_MAX_BANNER_SIZE_MB=${{ vars.MAX_BANNER_SIZE_MB || '5' }}
           tags: |
             ${{ steps.image.outputs.prefix }}/frontend:${{ github.sha }}
             ${{ steps.image.outputs.prefix }}/frontend:latest
@@ -106,6 +115,9 @@ jobs:
     needs: build
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Install cloudflared
         shell: bash
         run: |
@@ -132,7 +144,6 @@ jobs:
           mkdir -p "$HOME/.ssh"
           chmod 700 "$HOME/.ssh"
 
-          # Install the deployment private key.
           printf '%s\n' "$SERVER_SSH_KEY" > "$HOME/.ssh/deploy_key"
           printf '%s\n' "$SERVER_HOST_KEY" > "$HOME/.ssh/known_hosts"
           chmod 600 "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
@@ -152,7 +163,6 @@ jobs:
           EOF
 
           chmod 600 "$HOME/.ssh/config"
-
           echo "SSH configuration completed."
 
       - name: Deploy application
@@ -168,6 +178,25 @@ jobs:
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
 
+          # Backend runtime env (written strictly to backend/.env on server)
+          CORS_ORIGIN: ${{ vars.CORS_ORIGIN }}
+          IMAGEKIT_PUBLIC_KEY: ${{ vars.IMAGEKIT_PUBLIC_KEY || secrets.IMAGEKIT_PUBLIC_KEY }}
+          IMAGEKIT_PRIVATE_KEY: ${{ secrets.IMAGEKIT_PRIVATE_KEY }}
+          IMAGEKIT_URL_ENDPOINT: ${{ vars.IMAGEKIT_URL_ENDPOINT || secrets.IMAGEKIT_URL_ENDPOINT }}
+          IMAGEKIT_ROOT_FOLDER: ${{ vars.IMAGEKIT_ROOT_FOLDER }}
+
+          # Application Hyperparameters
+          FREE_TIER_RADIUS_METERS: ${{ vars.FREE_TIER_RADIUS_METERS }}
+          PRO_TIER_RADIUS_METERS: ${{ vars.PRO_TIER_RADIUS_METERS }}
+          FREE_TIER_MAX_ACTIVE_EVENTS: ${{ vars.FREE_TIER_MAX_ACTIVE_EVENTS }}
+          PRO_ORIGINAL_PRICE_INR: ${{ vars.PRO_ORIGINAL_PRICE_INR }}
+          PRO_OFFER_PRICE_INR: ${{ vars.PRO_OFFER_PRICE_INR }}
+          AREA_CLUSTER_DIAMETER_METERS: ${{ vars.AREA_CLUSTER_DIAMETER_METERS }}
+          MAX_EVENTS_IN_AREA_CLUSTER: ${{ vars.MAX_EVENTS_IN_AREA_CLUSTER }}
+          ENDED_EVENT_GRACE_HOURS: ${{ vars.ENDED_EVENT_GRACE_HOURS }}
+          STARTING_SOON_THRESHOLD_MINUTES: ${{ vars.STARTING_SOON_THRESHOLD_MINUTES }}
+          MAX_BANNER_SIZE_MB: ${{ vars.MAX_BANNER_SIZE_MB }}
+
         run: |
           set -Eeuo pipefail
 
@@ -179,30 +208,113 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT_B64="$(
             printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" | base64 --wrap=0
           )"
+          COMPOSE_PROD_B64="$(base64 --wrap=0 compose.prod.yaml)"
+          NGINX_CONF_B64="$(base64 --wrap=0 deploy/nginx/default.conf)"
 
-          # cloudflared reads the service token from its environment.
           export TUNNEL_SERVICE_TOKEN_ID="$CF_ACCESS_CLIENT_ID"
           export TUNNEL_SERVICE_TOKEN_SECRET="$CF_ACCESS_CLIENT_SECRET"
 
           # Never trace commands that contain credentials.
           set +x
 
-          echo "Deploying Attend My Event commit: $IMAGE_TAG"
+          echo "Deploying AttendMyEvent commit: $IMAGE_TAG"
 
-          # Send deployment variables over SSH stdin, not command arguments.
+          # Send deployment config & secrets over SSH stdin, never in command args.
           {
             printf 'export IMAGE_PREFIX=%q\n' "$IMAGE_PREFIX"
             printf 'export IMAGE_TAG=%q\n' "$IMAGE_TAG"
             printf 'export GHCR_USER=%q\n' "$GHCR_USER"
             printf 'export GHCR_TOKEN=%q\n' "$GHCR_TOKEN"
             printf 'export FIREBASE_SERVICE_ACCOUNT_B64=%q\n' "$FIREBASE_SERVICE_ACCOUNT_B64"
+            printf 'export COMPOSE_PROD_B64=%q\n' "$COMPOSE_PROD_B64"
+            printf 'export NGINX_CONF_B64=%q\n' "$NGINX_CONF_B64"
+
+            printf 'export CFG_CORS_ORIGIN=%q\n' "$CORS_ORIGIN"
+            printf 'export CFG_IMAGEKIT_PUBLIC_KEY=%q\n' "$IMAGEKIT_PUBLIC_KEY"
+            printf 'export CFG_IMAGEKIT_PRIVATE_KEY=%q\n' "$IMAGEKIT_PRIVATE_KEY"
+            printf 'export CFG_IMAGEKIT_URL_ENDPOINT=%q\n' "$IMAGEKIT_URL_ENDPOINT"
+            printf 'export CFG_IMAGEKIT_ROOT_FOLDER=%q\n' "$IMAGEKIT_ROOT_FOLDER"
+            printf 'export CFG_FREE_TIER_RADIUS_METERS=%q\n' "$FREE_TIER_RADIUS_METERS"
+            printf 'export CFG_PRO_TIER_RADIUS_METERS=%q\n' "$PRO_TIER_RADIUS_METERS"
+            printf 'export CFG_FREE_TIER_MAX_ACTIVE_EVENTS=%q\n' "$FREE_TIER_MAX_ACTIVE_EVENTS"
+            printf 'export CFG_PRO_ORIGINAL_PRICE_INR=%q\n' "$PRO_ORIGINAL_PRICE_INR"
+            printf 'export CFG_PRO_OFFER_PRICE_INR=%q\n' "$PRO_OFFER_PRICE_INR"
+            printf 'export CFG_AREA_CLUSTER_DIAMETER_METERS=%q\n' "$AREA_CLUSTER_DIAMETER_METERS"
+            printf 'export CFG_MAX_EVENTS_IN_AREA_CLUSTER=%q\n' "$MAX_EVENTS_IN_AREA_CLUSTER"
+            printf 'export CFG_ENDED_EVENT_GRACE_HOURS=%q\n' "$ENDED_EVENT_GRACE_HOURS"
+            printf 'export CFG_STARTING_SOON_THRESHOLD_MINUTES=%q\n' "$STARTING_SOON_THRESHOLD_MINUTES"
+            printf 'export CFG_MAX_BANNER_SIZE_MB=%q\n' "$MAX_BANNER_SIZE_MB"
 
             cat <<'REMOTE'
           set -Eeuo pipefail
           set +x
 
-          cd /home/rohan/projects/attend-my-event
+          PROJECT_DIR="/home/rohan/projects/attend-my-event"
+          mkdir -p "$PROJECT_DIR/backend" "$PROJECT_DIR/deploy/nginx"
+          cd "$PROJECT_DIR"
 
+          # Ensure no stray root .env exists in production
+          rm -f "$PROJECT_DIR/.env"
+
+          # Sync latest compose.prod.yaml and deploy/nginx/default.conf atomically
+          printf '%s' "$COMPOSE_PROD_B64" | base64 --decode > "$PROJECT_DIR/compose.prod.yaml.tmp"
+          mv "$PROJECT_DIR/compose.prod.yaml.tmp" "$PROJECT_DIR/compose.prod.yaml"
+          printf '%s' "$NGINX_CONF_B64" | base64 --decode > "$PROJECT_DIR/deploy/nginx/default.conf.tmp"
+          mv "$PROJECT_DIR/deploy/nginx/default.conf.tmp" "$PROJECT_DIR/deploy/nginx/default.conf"
+          unset COMPOSE_PROD_B64 NGINX_CONF_B64
+
+          # Helper: upsert key in backend/.env without wiping existing server secrets if GitHub var/secret is unset
+          BACKEND_ENV="$PROJECT_DIR/backend/.env"
+          touch "$BACKEND_ENV"
+          chmod 600 "$BACKEND_ENV"
+
+          read_existing_env() {
+            local key="$1"
+            grep -E "^${key}=" "$BACKEND_ENV" 2>/dev/null | tail -n 1 | cut -d'=' -f2- || true
+          }
+
+          resolve_env_value() {
+            local key="$1"
+            local incoming="$2"
+            local fallback="$3"
+            if [[ -n "$incoming" ]]; then
+              printf '%s' "$incoming"
+            else
+              local current
+              current="$(read_existing_env "$key")"
+              if [[ -n "$current" ]]; then
+                printf '%s' "$current"
+              else
+                printf '%s' "$fallback"
+              fi
+            fi
+          }
+
+          env_tmp="$(mktemp "$PROJECT_DIR/backend/.env.XXXXXX")"
+          trap 'rm -f "$env_tmp"' EXIT
+          {
+            printf 'CORS_ORIGIN=%s\n' "$(resolve_env_value CORS_ORIGIN "$CFG_CORS_ORIGIN" "https://attendmyevent.rohansali.online")"
+            printf 'IMAGEKIT_PUBLIC_KEY=%s\n' "$(resolve_env_value IMAGEKIT_PUBLIC_KEY "$CFG_IMAGEKIT_PUBLIC_KEY" "")"
+            printf 'IMAGEKIT_PRIVATE_KEY=%s\n' "$(resolve_env_value IMAGEKIT_PRIVATE_KEY "$CFG_IMAGEKIT_PRIVATE_KEY" "")"
+            printf 'IMAGEKIT_URL_ENDPOINT=%s\n' "$(resolve_env_value IMAGEKIT_URL_ENDPOINT "$CFG_IMAGEKIT_URL_ENDPOINT" "")"
+            printf 'IMAGEKIT_ROOT_FOLDER=%s\n' "$(resolve_env_value IMAGEKIT_ROOT_FOLDER "$CFG_IMAGEKIT_ROOT_FOLDER" "/AttendMyEvent")"
+            printf 'FREE_TIER_RADIUS_METERS=%s\n' "$(resolve_env_value FREE_TIER_RADIUS_METERS "$CFG_FREE_TIER_RADIUS_METERS" "200")"
+            printf 'PRO_TIER_RADIUS_METERS=%s\n' "$(resolve_env_value PRO_TIER_RADIUS_METERS "$CFG_PRO_TIER_RADIUS_METERS" "1000")"
+            printf 'FREE_TIER_MAX_ACTIVE_EVENTS=%s\n' "$(resolve_env_value FREE_TIER_MAX_ACTIVE_EVENTS "$CFG_FREE_TIER_MAX_ACTIVE_EVENTS" "3")"
+            printf 'PRO_ORIGINAL_PRICE_INR=%s\n' "$(resolve_env_value PRO_ORIGINAL_PRICE_INR "$CFG_PRO_ORIGINAL_PRICE_INR" "100")"
+            printf 'PRO_OFFER_PRICE_INR=%s\n' "$(resolve_env_value PRO_OFFER_PRICE_INR "$CFG_PRO_OFFER_PRICE_INR" "0")"
+            printf 'AREA_CLUSTER_DIAMETER_METERS=%s\n' "$(resolve_env_value AREA_CLUSTER_DIAMETER_METERS "$CFG_AREA_CLUSTER_DIAMETER_METERS" "20")"
+            printf 'MAX_EVENTS_IN_AREA_CLUSTER=%s\n' "$(resolve_env_value MAX_EVENTS_IN_AREA_CLUSTER "$CFG_MAX_EVENTS_IN_AREA_CLUSTER" "5")"
+            printf 'ENDED_EVENT_GRACE_HOURS=%s\n' "$(resolve_env_value ENDED_EVENT_GRACE_HOURS "$CFG_ENDED_EVENT_GRACE_HOURS" "3")"
+            printf 'STARTING_SOON_THRESHOLD_MINUTES=%s\n' "$(resolve_env_value STARTING_SOON_THRESHOLD_MINUTES "$CFG_STARTING_SOON_THRESHOLD_MINUTES" "45")"
+            printf 'MAX_BANNER_SIZE_MB=%s\n' "$(resolve_env_value MAX_BANNER_SIZE_MB "$CFG_MAX_BANNER_SIZE_MB" "5")"
+          } > "$env_tmp"
+          chmod 600 "$env_tmp"
+          mv "$env_tmp" "$BACKEND_ENV"
+          trap - EXIT
+          unset CFG_IMAGEKIT_PRIVATE_KEY CFG_IMAGEKIT_PUBLIC_KEY CFG_IMAGEKIT_URL_ENDPOINT
+
+          # Install Firebase Admin service account outside the repo
           credentials_dir="$HOME/.config/attend-my-event"
           mkdir -p "$credentials_dir"
           chmod 700 "$credentials_dir"
@@ -231,30 +343,31 @@ jobs:
           echo "Updating application containers..."
           docker compose -f compose.prod.yaml up -d --remove-orphans
 
-          # --interactive=false is important because this script is piped to the remote Bash process through SSH stdin.
           echo "Validating Nginx configuration..."
           docker compose -f compose.prod.yaml exec -T --interactive=false proxy nginx -t
 
           echo "Reloading Nginx..."
           docker compose -f compose.prod.yaml exec -T --interactive=false proxy nginx -s reload
 
-          echo "Checking homepage..."
-          curl --fail --silent --show-error \
-            --retry 5 \
-            --retry-delay 2 \
-            --retry-connrefused \
-            --retry-all-errors \
-            http://127.0.0.1:8083/ \
-            -o /dev/null
+          check_endpoint() {
+            local label="$1"
+            local url="$2"
+            echo "Checking $label ($url)..."
+            curl --fail --silent --show-error \
+              --retry 8 \
+              --retry-delay 2 \
+              --retry-connrefused \
+              --retry-all-errors \
+              "$url" \
+              -o /dev/null
+          }
 
-          echo "Checking backend API..."
-          curl --fail --silent --show-error \
-            --retry 5 \
-            --retry-delay 2 \
-            --retry-connrefused \
-            --retry-all-errors \
-            http://127.0.0.1:8083/api/ \
-            -o /dev/null
+          check_endpoint "homepage" "http://127.0.0.1:8083/"
+          check_endpoint "subscription SPA route" "http://127.0.0.1:8083/subscription"
+          check_endpoint "admin SPA route" "http://127.0.0.1:8083/admin82ohan"
+          check_endpoint "backend root" "http://127.0.0.1:8083/api/"
+          check_endpoint "backend health" "http://127.0.0.1:8083/api/health"
+          check_endpoint "backend config" "http://127.0.0.1:8083/api/config"
 
           # Keep the three newest distinct image IDs per application repository.
           cleanup_old_images() {
@@ -282,7 +395,6 @@ jobs:
             fi
 
             for image_id in "${image_ids[@]:keep}"; do
-              # Preserve images referenced by any existing container.
               if docker ps -aq |
                 xargs -r docker inspect --format '{{.Image}}' |
                 grep -Fxq "$image_id"; then

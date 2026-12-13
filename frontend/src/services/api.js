@@ -5,8 +5,9 @@ const BASE_URL = RAW_BASE_URL.replace(/\/$/, "");
 
 async function request(path, options = {}) {
   const token = await getIdToken();
+  const isFormData = options.body instanceof FormData;
   const headers = {
-    "Content-Type": "application/json",
+    ...(isFormData ? {} : { "Content-Type": "application/json" }),
     ...(options.headers || {}),
   };
 
@@ -14,7 +15,6 @@ async function request(path, options = {}) {
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  // Normalize path
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   const url = `${BASE_URL}${normalizedPath}`;
 
@@ -32,6 +32,7 @@ async function request(path, options = {}) {
 
   if (!response.ok) {
     let errorMessage = `Request failed (HTTP ${response.status})`;
+    let errorCode = null;
     if (isJson) {
       try {
         const errorBody = await response.json();
@@ -40,15 +41,21 @@ async function request(path, options = {}) {
             errorMessage = errorBody.detail;
           } else if (errorBody.detail.message) {
             errorMessage = errorBody.detail.message;
+            errorCode = errorBody.detail.code || null;
           } else if (Array.isArray(errorBody.detail)) {
-            errorMessage = errorBody.detail.map((d) => d.msg || JSON.stringify(d)).join(", ");
+            errorMessage = errorBody.detail
+              .map((d) => d.msg || JSON.stringify(d))
+              .join(", ");
           }
         }
       } catch {
         // ignore parse error
       }
     }
-    throw new Error(errorMessage);
+    const err = new Error(errorMessage);
+    err.status = response.status;
+    err.code = errorCode;
+    throw err;
   }
 
   if (isJson) {
@@ -61,8 +68,9 @@ export const api = {
   get: (path, options) => request(path, { ...options, method: "GET" }),
   post: (path, data, options) =>
     request(path, { ...options, method: "POST", body: JSON.stringify(data) }),
+  postFormData: (path, formData, options) =>
+    request(path, { ...options, method: "POST", body: formData }),
   patch: (path, data, options) =>
     request(path, { ...options, method: "PATCH", body: JSON.stringify(data) }),
   delete: (path, options) => request(path, { ...options, method: "DELETE" }),
 };
-

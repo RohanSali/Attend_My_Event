@@ -10,9 +10,13 @@
   --color-accent-100: #fff3df;
   --color-bg: #f6f8fb;
   --color-surface: #ffffff;
+  --color-surface-muted: #eef2f6;
   --color-text: #17212b;
   --color-text-muted: #657384;
   --color-border: #dce3ea;
+  --color-success: #16835d;
+  --color-warning: #b66a0b;
+  --color-danger: #c43d4b;
 }
 
 html {
@@ -26,41 +30,91 @@ body {
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
-/* Leaflet container responsive fixes */
+/* Hide scrollbars cleanly inside popups/modals while preserving smooth scrolling */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Leaflet map container and popup polish */
 .leaflet-container {
   width: 100%;
   height: 100%;
   border-radius: inherit;
   z-index: 10;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
-/* Custom map marker styles */
-.custom-event-pin {
+.leaflet-popup-content-wrapper {
+  border-radius: 14px !important;
+  box-shadow: 0 14px 36px rgba(23, 50, 77, 0.18) !important;
+  border: 1px solid #dce3ea;
+  padding: 0 !important;
+  overflow: hidden;
+}
+
+.leaflet-popup-content {
+  margin: 0 !important;
+}
+
+.leaflet-popup-tip {
+  box-shadow: 0 4px 12px rgba(23, 50, 77, 0.12) !important;
+}
+
+/* Catchy Map Marker animations */
+@keyframes ame-pin-pulse {
+  0% {
+    transform: translate(-50%, -50%) scale(0.85);
+    opacity: 0.75;
+  }
+  70% {
+    transform: translate(-50%, -50%) scale(1.9);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.9);
+    opacity: 0;
+  }
+}
+
+.ame-marker-wrapper {
+  position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  border-radius: 9999px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-  transition: transform 0.15s ease-in-out;
   cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.custom-event-pin:hover {
-  transform: scale(1.18);
-  z-index: 999 !important;
+.ame-marker-wrapper:hover {
+  transform: translateY(-3px) scale(1.1);
 }
 
-/* Custom scrollbars */
+.ame-pin-pulse-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  pointer-events: none;
+  animation: ame-pin-pulse 2s infinite ease-out;
+}
+
+/* Subtle thin scrollbar for main page & sidebar */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
   background: #cbd5e1;
-  border-radius: 4px;
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;

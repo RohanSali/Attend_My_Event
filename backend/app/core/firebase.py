@@ -1,26 +1,48 @@
 import os
 from pathlib import Path
+from dotenv import load_dotenv
 import firebase_admin
 from firebase_admin import auth, credentials, firestore
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
-credentials_path = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
-CREDENTIALS_PATH = (
-    Path(credentials_path).expanduser().resolve()
-    if credentials_path
-    else (BACKEND_DIR / "service-account.json").resolve()
-)
+REPO_ROOT = BACKEND_DIR.parent
+
+# Load backend/.env if present (without overriding already-set container env vars)
+load_dotenv(BACKEND_DIR / ".env", override=False)
+
+
+def _resolve_credentials_path() -> Path | None:
+    raw = os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "").strip()
+    if raw:
+        candidate = Path(raw).expanduser()
+        if candidate.is_absolute() and candidate.exists():
+            return candidate
+        # Try relative to cwd, backend dir, and repo root
+        for base in (Path.cwd(), BACKEND_DIR, REPO_ROOT):
+            resolved = (base / candidate).resolve()
+            if resolved.exists():
+                return resolved
+        # Also try just the filename inside backend/
+        by_name = (BACKEND_DIR / candidate.name).resolve()
+        if by_name.exists():
+            return by_name
+        raise FileNotFoundError(
+            f"Firebase credentials file not found for GOOGLE_APPLICATION_CREDENTIALS='{raw}'."
+        )
+
+    default_path = (BACKEND_DIR / "service-account.json").resolve()
+    if default_path.exists():
+        return default_path
+    return None
+
 
 if not firebase_admin._apps:
-    if CREDENTIALS_PATH.exists():
-        cred = credentials.Certificate(str(CREDENTIALS_PATH))
+    creds_path = _resolve_credentials_path()
+    if creds_path is not None:
+        cred = credentials.Certificate(str(creds_path))
         firebase_admin.initialize_app(cred)
-    elif credentials_path:
-        raise FileNotFoundError(
-            f"Firebase credentials file does not exist: {CREDENTIALS_PATH}"
-        )
     else:
-        # Fallback to Application Default Credentials
+        # Fallback to Application Default Credentials (e.g., Cloud Run / GCP)
         firebase_admin.initialize_app()
 
 db: firestore.firestore.Client = firestore.client()

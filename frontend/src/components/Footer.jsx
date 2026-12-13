@@ -1,18 +1,46 @@
-function Footer() {
-  return (
-    <footer className="flex min-h-[68px] items-center justify-between border-t border-[#dce3ea] text-[10px] text-[#788694]">
-      <a className="inline-flex items-center gap-[9px] text-[13px] font-bold tracking-[-0.7px] text-[#52677b]" href="#">
-        <span
-          className="grid size-6 place-items-center rounded-[8px_8px_8px_3px] bg-[#2f6f96] text-[17px] font-bold tracking-[-2px] text-white"
-          aria-hidden="true"
-        >
-          a
-        </span>
-        <span>attend<span className="font-medium text-[#2f6f96]">my</span>event</span>
-      </a>
-      <span>Show up for something good.</span>
-    </footer>
-  )
-}
+import { useRouter } from "../contexts/RouterContext";
+import { useAuth } from "../contexts/AuthContext";
 
-export default Footer
+export default function Footer() {
+  const { navigate } = useRouter();
+  const { user } = useAuth();
+
+  return (
+    <footer className="w-full border-t border-[#dce3ea] bg-white">
+      <div className="flex flex-col sm:flex-row min-h-[54px] items-center justify-between gap-2 px-4 sm:px-6 lg:px-8 py-3 text-[11px] text-[#788694]">
+        <button
+          type="button"
+          onClick={() => navigate("/")}
+          className="inline-flex items-center gap-2 text-[13px] font-bold tracking-[-0.6px] text-[#52677b] hover:text-[#17324d] transition-colors cursor-pointer"
+        >
+          <span
+            className="grid size-5 place-items-center rounded-[7px_7px_7px_2px] bg-[#2f6f96] text-[14px] font-bold tracking-[-1.5px] text-white"
+            aria-hidden="true"
+          >
+            a
+          </span>
+          <span>
+            attend<span className="font-medium text-[#2f6f96]">my</span>event
+          </span>
+        </button>
+
+        <div className="flex items-center gap-4 text-[11px]">
+          {user && (
+            <button
+              type="button"
+              onClick={() => navigate("/subscription")}
+              className="hover:text-[#17324d] transition-colors cursor-pointer"
+            >
+              Subscription
+            </button>
+          )}
+          <span>Host-managed payments & local discovery.</span>
+          <span className="hidden sm:inline text-[#a0aebc]">•</span>
+          <span className="hidden sm:inline font-medium text-[#556575]">
+            Show up for something good.
+          </span>
+        </div>
+      </div>
+    </footer>
+  );
+}

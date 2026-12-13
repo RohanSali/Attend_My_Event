@@ -1,5 +1,23 @@
-from typing import Optional
+from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
+
+SUBSCRIPTION_TIER = Literal["free", "paid"]
+
+
+class SubscriptionInfo(BaseModel):
+    tier: SUBSCRIPTION_TIER = "free"
+    status: str = "active"
+    radius_meters: int = 200
+    can_change_area: bool = False
+    original_price_inr: int = 100
+    current_price_inr: int = 0
+    offer_label: str = "Launch Offer — Free for Limited Time"
+    started_at: Optional[str] = None
+    updated_at: Optional[str] = None
+
+
+class SubscriptionUpdateRequest(BaseModel):
+    tier: SUBSCRIPTION_TIER
 
 
 class ProfileUpdate(BaseModel):
@@ -20,6 +38,7 @@ class ProfileResponse(BaseModel):
     age: Optional[int] = None
     bio: Optional[str] = None
     photo_url: Optional[str] = None
+    is_admin: bool = False
+    subscription: SubscriptionInfo = Field(default_factory=SubscriptionInfo)
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
-

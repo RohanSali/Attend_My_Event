@@ -1,5 +1,6 @@
 fastapi[standard]
 firebase-admin
 python-dotenv
-python-dotenv
-firebase-admin
+imagekitio>=5.0.0
+httpx
+python-multipart

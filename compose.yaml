@@ -6,7 +6,8 @@ services:
     ports:
       - "5173:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     restart: unless-stopped
 
   backend:
@@ -20,5 +21,11 @@ services:
     environment:
       GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/firebase-service-account.json
     volumes:
-      - ${FIREBASE_SERVICE_ACCOUNT_PATH:-./backend/service-account.json}:/run/secrets/firebase-service-account.json:ro
+      - ./backend/service-account.json:/run/secrets/firebase-service-account.json:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     restart: unless-stopped

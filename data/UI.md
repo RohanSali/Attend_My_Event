@@ -1,4 +1,4 @@
-# AttendMyEvent — UI/UX Specification
+# AttendMyEvent - UI/UX Specification
 
 **Document version:** 1.0  
 **Product character:** Professional, modern, welcoming, location-first, community-oriented  
@@ -180,7 +180,7 @@ A page can be a route or a modal/drawer depending on the implementation. Keep th
 
 Wireframes below are structural, not pixel-perfect. Exact dimensions should be refined in the implemented responsive layout.
 
-### 5.1 UI-01 — Explore Dashboard (primary page)
+### 5.1 UI-01 - Explore Dashboard (primary page)
 
 **Desktop layout**
 
@@ -250,7 +250,7 @@ Wireframes below are structural, not pixel-perfect. Exact dimensions should be r
 
 Do not show private-event markers or details to users without permission.
 
-### 5.2 UI-02 — Event Details
+### 5.2 UI-02 - Event Details
 
 **Desktop layout**
 
@@ -296,7 +296,7 @@ Do not show private-event markers or details to users without permission.
 **Payment copy**
 Use concise language such as: “Payment details are provided by the event host. AttendMyEvent does not process or verify this payment.” Show this close to the QR/link, not hidden in a footer.
 
-### 5.3 UI-03 — Create/Edit Event
+### 5.3 UI-03 - Create/Edit Event
 
 The creation flow should feel flexible, not like a long administrative form. Use a single page with sections or a short stepper. Prefer sections with progressive disclosure over a mandatory multi-step wizard if the host needs to review everything at once.
 
@@ -321,8 +321,8 @@ The creation flow should feel flexible, not like a long administrative form. Use
 │ [Map pin preview]                                                        │
 │                                                                          │
 │ 3. Visibility                                                            │
-│ (•) Public — discoverable by everyone                                    │
-│ ( ) Private — shared only through your chosen invite/access method       │
+│ (•) Public - discoverable by everyone                                    │
+│ ( ) Private - shared only through your chosen invite/access method       │
 │                                                                          │
 │ 4. Registration and entry (optional)                                     │
 │ [Registration mode v] [Capacity] [Deadline]                              │
@@ -367,7 +367,7 @@ The creation flow should feel flexible, not like a long administrative form. Use
 - Upload controls show file size/type limits and preview the chosen image.
 - Never describe a payment as verified by AttendMyEvent unless a verified payment service exists.
 
-### 5.4 UI-04 — My Events
+### 5.4 UI-04 - My Events
 
 **Purpose:** give hosts one place to manage events without confusing event lifecycle with time status.
 
@@ -391,7 +391,7 @@ Include:
 - Pagination or incremental loading for large lists.
 - Clear indication when a draft is not public.
 
-### 5.5 UI-05 — Notifications
+### 5.5 UI-05 - Notifications
 
 **Notification bell popover**
 - Compact list of the most recent notifications.
@@ -412,7 +412,7 @@ Example notification types:
 - Invitation received.
 - Host announcement.
 
-### 5.6 UI-06 — Profile
+### 5.6 UI-06 - Profile
 
 Suggested layout:
 - Avatar and display name.
@@ -424,7 +424,7 @@ Suggested layout:
 
 Profile form should be short. Do not ask for phone number, exact home address, or other personal information unless a defined feature genuinely requires it.
 
-### 5.7 UI-07 — Sign In / Sign Up
+### 5.7 UI-07 - Sign In / Sign Up
 
 Use a calm, uncluttered form with:
 - AttendMyEvent logo and one-line value proposition.
@@ -438,7 +438,7 @@ Use a calm, uncluttered form with:
 
 Do not force sign-in merely to view public events unless the product decision explicitly requires it. Require authentication for protected actions such as creating an event or in-app registration.
 
-### 5.8 UI-08 — Private/unavailable event state
+### 5.8 UI-08 - Private/unavailable event state
 
 If a user opens an event they cannot access, show a neutral message such as:
 - “This event is private or unavailable.”
@@ -446,7 +446,7 @@ If a user opens an event they cannot access, show a neutral message such as:
 
 Do not reveal whether a guessed private event ID exists if that would expose sensitive information.
 
-### 5.9 UI-09 — Report event dialog (P1)
+### 5.9 UI-09 - Report event dialog (P1)
 
 Fields:
 - Reason: spam, misleading details, unsafe content, inappropriate content, other.
@@ -455,7 +455,7 @@ Fields:
 - Confirmation after submission.
 - Prevent duplicate rapid submissions where possible.
 
-### 5.10 UI-10 — Moderator review (P1)
+### 5.10 UI-10 - Moderator review (P1)
 
 If moderation is included:
 - Restrict route access to trusted moderator roles.

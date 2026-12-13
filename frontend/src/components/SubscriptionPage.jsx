@@ -262,7 +262,7 @@ export default function SubscriptionPage({ onToast }) {
               <span className="text-xs font-semibold text-[#556575]">/ month</span>
             </div>
             <p className="mt-2 text-xs text-[#556575] leading-relaxed">
-              Full neighborhood power — expanded {proRadiusLabel} discovery, search or pin any area on the map, unlimited hosting, and Pro host prominence.
+              Full neighborhood power - expanded {proRadiusLabel} discovery, search or pin any area on the map, unlimited hosting, and Pro host prominence.
             </p>
 
             <ul className="mt-5 space-y-2.5 text-xs text-[#17324d]">
@@ -303,7 +303,7 @@ export default function SubscriptionPage({ onToast }) {
                   <Crown className="size-4 text-[#ffc46f]" />
                 )}
                 <span>
-                  {updatingTier ? "Upgrading..." : "Upgrade to Pro Instantly — ₹0"}
+                  {updatingTier ? "Upgrading..." : "Upgrade to Pro Instantly - ₹0"}
                 </span>
               </button>
             )}

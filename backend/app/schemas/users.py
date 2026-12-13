@@ -11,7 +11,7 @@ class SubscriptionInfo(BaseModel):
     can_change_area: bool = False
     original_price_inr: int = 100
     current_price_inr: int = 0
-    offer_label: str = "Launch Offer — Free for Limited Time"
+    offer_label: str = "Launch Offer - Free for Limited Time"
     started_at: Optional[str] = None
     updated_at: Optional[str] = None
 

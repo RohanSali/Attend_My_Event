@@ -97,7 +97,7 @@ export default function LandingPage({ onAuthSuccess }) {
                 HYPERLOCAL EVENT DISCOVERY
               </p>
               <h2 className="mt-1.5 text-2xl sm:text-3xl lg:text-[34px] font-extrabold text-[#17324d] leading-[1.15] tracking-tight">
-                See what’s happening nearby — or put your own plan on the map.
+                See what’s happening nearby - or put your own plan on the map.
               </h2>
               <p className="mt-3 text-sm sm:text-[15px] text-[#556575] leading-relaxed max-w-xl">
                 AttendMyEvent turns your neighborhood into a live event map. Spot local
@@ -281,7 +281,7 @@ export default function LandingPage({ onAuthSuccess }) {
                   </span>
                   <div>
                     <h3 className="text-xs font-bold text-[#17324d]">
-                      Always Fresh — Auto-Clears After {config.ended_event_grace_hours} Hours
+                      Always Fresh - Auto-Clears After {config.ended_event_grace_hours} Hours
                     </h3>
                     <p className="mt-0.5 text-[11px] text-[#657384] leading-snug">
                       Past events automatically fade off your nearby list {config.ended_event_grace_hours} hours after ending so your feed stays relevant.
@@ -319,7 +319,7 @@ export default function LandingPage({ onAuthSuccess }) {
               HOW ATTENDMYEVENT WORKS
             </p>
             <h2 className="mt-1.5 text-2xl sm:text-3xl font-bold text-[#17324d] tracking-tight">
-              From discovering a meetup to filling seats — in three effortless steps.
+              From discovering a meetup to filling seats - in three effortless steps.
             </h2>
           </div>
 
@@ -341,7 +341,7 @@ export default function LandingPage({ onAuthSuccess }) {
                 step: "03",
                 icon: Share2,
                 title: "Share Designed Invite Cards",
-                body: "Every hosted event comes with a predesigned invitation card ready for WhatsApp messages, Instagram DMs, and 9:16 Instagram Stories — with live share tracking.",
+                body: "Every hosted event comes with a predesigned invitation card ready for WhatsApp messages, Instagram DMs, and 9:16 Instagram Stories - with live share tracking.",
               },
             ].map((item) => {
               const Icon = item.icon;
@@ -430,7 +430,7 @@ export default function LandingPage({ onAuthSuccess }) {
                 Every member starts with a {freeRadiusLabel} live discovery radius for free
                 (plus full access to your own hosted events). Upgrade to Pro anytime to expand
                 your radar to {proRadiusLabel}, pin or search any area on the map, and host
-                unlimited events — free during our launch offer!
+                unlimited events - free during our launch offer!
               </p>
             </div>
 
@@ -500,7 +500,7 @@ export default function LandingPage({ onAuthSuccess }) {
           <p>
             <strong>Platform Notice:</strong> AttendMyEvent is purely a medium for connecting
             people with local events and communities. Any event cancellation, entry fee,
-            payment, or refund is directly between attendees and the event host — please
+            payment, or refund is directly between attendees and the event host - please
             coordinate directly with the host for all payment or refund inquiries.
           </p>
         </div>

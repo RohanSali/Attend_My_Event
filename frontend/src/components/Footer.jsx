@@ -35,7 +35,7 @@ export default function Footer() {
             </button>
           )}
           <span className="text-[#556575]">
-            AttendMyEvent is a platform for connecting people — event cancellations, payments &amp; refunds are handled directly with the host.
+            AttendMyEvent is a platform for connecting people - event cancellations, payments &amp; refunds are handled directly with the host.
           </span>
         </div>
       </div>

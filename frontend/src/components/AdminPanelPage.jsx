@@ -348,7 +348,7 @@ export default function AdminPanelPage({ onToast }) {
         {[
           {
             label: "Total Events",
-            value: stats?.total_events ?? "—",
+            value: stats?.total_events ?? "-",
             icon: Database,
             accent: "text-[#2f6f96] bg-[#e8f2f8]",
           },
@@ -357,7 +357,7 @@ export default function AdminPanelPage({ onToast }) {
             value:
               stats !== null
                 ? `${stats.live_events} / ${stats.upcoming_events}`
-                : "—",
+                : "-",
             icon: Calendar,
             accent: "text-emerald-700 bg-emerald-50",
           },
@@ -366,7 +366,7 @@ export default function AdminPanelPage({ onToast }) {
             value:
               stats !== null
                 ? `${stats.ended_events} / ${stats.cancelled_events}`
-                : "—",
+                : "-",
             icon: CalendarX2,
             accent: "text-slate-600 bg-slate-100",
           },
@@ -375,13 +375,13 @@ export default function AdminPanelPage({ onToast }) {
             value:
               stats !== null
                 ? `${stats.total_users} (${stats.paid_users})`
-                : "—",
+                : "-",
             icon: Users,
             accent: "text-[#17324d] bg-[#eef2f6]",
           },
           {
             label: "Total Views",
-            value: stats?.total_views ?? "—",
+            value: stats?.total_views ?? "-",
             icon: Eye,
             accent: "text-[#2f6f96] bg-[#e8f2f8]",
           },
@@ -390,7 +390,7 @@ export default function AdminPanelPage({ onToast }) {
             value:
               stats !== null
                 ? `${stats.total_interested} / ${stats.total_shares}`
-                : "—",
+                : "-",
             icon: Heart,
             accent: "text-rose-600 bg-rose-50",
           },

@@ -201,7 +201,7 @@ export default function UpgradePlanModal({ isOpen, onClose, onUpgraded }) {
                   <span>
                     {loading
                       ? "Activating..."
-                      : `Upgrade to Pro — ₹${config.pro_offer_price_inr} Now`}
+                      : `Upgrade to Pro - ₹${config.pro_offer_price_inr} Now`}
                   </span>
                 </button>
               )}

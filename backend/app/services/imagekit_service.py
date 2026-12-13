@@ -209,7 +209,7 @@ def delete_owned_imagekit_file(
 ) -> bool:
     """
     Validate file_id format and verify the caller owns the uploaded banner (via uid tag)
-    before deleting from ImageKit — preventing IDOR deletion of other hosts' banners.
+    before deleting from ImageKit - preventing IDOR deletion of other hosts' banners.
     """
     cleaned_id = (file_id or "").strip()
     if not SAFE_FILE_ID_RE.match(cleaned_id):

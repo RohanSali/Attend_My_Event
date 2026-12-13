@@ -8,7 +8,7 @@ import { formatEventDateTime } from "../utils/date";
 import { calculateDistanceKm, formatDistance } from "../utils/distance";
 
 /**
- * Compact, scannable Nearby Event card — click anywhere to open full details.
+ * Compact, scannable Nearby Event card - click anywhere to open full details.
  */
 export default function EventCard({
   event,

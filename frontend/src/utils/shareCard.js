@@ -383,7 +383,7 @@ export async function generateEventCardBlob(event, format = "post") {
   ctx.fillStyle = statusStyle.text;
   ctx.fillText(statusText, stX + stW / 2, pillY + pillH / 2 + 1);
 
-  // 5. Card Body (Strict vertical budget — guaranteed zero overlap with footer)
+  // 5. Card Body (Strict vertical budget - guaranteed zero overlap with footer)
   const innerX = cardX + 52;
   const innerW = cardW - 104;
   const footerHeight = 112;
@@ -493,7 +493,7 @@ export async function generateEventCardBlob(event, format = "post") {
 
   cursorY += detailsBoxH + (isStory ? 34 : 24);
 
-  // Dynamic Description Preview — strictly fits remaining safe vertical space
+  // Dynamic Description Preview - strictly fits remaining safe vertical space
   const descClean = (event.description || "")
     .replace(/\*\*/g, "")
     .replace(/\*/g, "")

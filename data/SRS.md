@@ -1,4 +1,4 @@
-# AttendMyEvent — Software Requirements Specification (SRS)
+# AttendMyEvent - Software Requirements Specification (SRS)
 
 **Document version:** 1.0  
 **Status:** Initial product specification  
@@ -350,42 +350,42 @@ These routes are a proposed contract, not a claim that they already exist.
 ### 5.1 Data entities
 
 #### User profile
-- `uid` — Firebase UID; authoritative identity key.
-- `displayName` — public display name.
-- `photoURL` — optional profile image URL.
-- `bio` — optional short biography.
+- `uid` - Firebase UID; authoritative identity key.
+- `displayName` - public display name.
+- `photoURL` - optional profile image URL.
+- `bio` - optional short biography.
 - `createdAt`, `updatedAt`.
-- `preferences` — optional notification and discovery preferences.
-- `role` — derived from trusted authorization configuration; never accepted from ordinary user input.
+- `preferences` - optional notification and discovery preferences.
+- `role` - derived from trusted authorization configuration; never accepted from ordinary user input.
 
 #### Event
-- `id` — unique event identifier.
-- `hostUid` — UID of owner.
-- `title` — required, bounded length.
-- `description` — optional or required according to publication policy; supports plain text or safely rendered rich text.
-- `category` — selected category plus optional host-defined label.
-- `visibility` — `public` or `private`.
-- `status` — lifecycle value such as `draft`, `published`, `cancelled`, `archived`; temporal status may be derived.
-- `startAt`, `endAt` — timestamps.
-- `timeZone` — IANA time-zone identifier where known.
-- `venueName`, `addressText` — human-readable location.
-- `location` — latitude/longitude or geospatial representation, subject to provider/data model.
-- `coverImageURL` — optional.
-- `registrationMode` — e.g. `none`, `in_app`, `external`, `contact_host`.
-- `registrationURL` — optional, validated URL.
-- `capacity`, `registrationDeadline` — optional.
-- `feeAmount`, `currency` — optional.
-- `paymentQRURL`, `paymentURL`, `paymentInstructions` — optional host-provided payment details.
-- `hostNotes`, `attendeeInstructions` — optional.
+- `id` - unique event identifier.
+- `hostUid` - UID of owner.
+- `title` - required, bounded length.
+- `description` - optional or required according to publication policy; supports plain text or safely rendered rich text.
+- `category` - selected category plus optional host-defined label.
+- `visibility` - `public` or `private`.
+- `status` - lifecycle value such as `draft`, `published`, `cancelled`, `archived`; temporal status may be derived.
+- `startAt`, `endAt` - timestamps.
+- `timeZone` - IANA time-zone identifier where known.
+- `venueName`, `addressText` - human-readable location.
+- `location` - latitude/longitude or geospatial representation, subject to provider/data model.
+- `coverImageURL` - optional.
+- `registrationMode` - e.g. `none`, `in_app`, `external`, `contact_host`.
+- `registrationURL` - optional, validated URL.
+- `capacity`, `registrationDeadline` - optional.
+- `feeAmount`, `currency` - optional.
+- `paymentQRURL`, `paymentURL`, `paymentInstructions` - optional host-provided payment details.
+- `hostNotes`, `attendeeInstructions` - optional.
 - `createdAt`, `updatedAt`, `publishedAt`, `cancelledAt`.
-- `moderationState` — optional trusted field.
-- `searchTokens` or equivalent — only if required by the selected search implementation.
+- `moderationState` - optional trusted field.
+- `searchTokens` or equivalent - only if required by the selected search implementation.
 
 #### Registration
 - `id`.
 - `eventId`.
 - `attendeeUid`.
-- `status` — e.g. `registered`, `withdrawn`, `waitlisted`, if implemented.
+- `status` - e.g. `registered`, `withdrawn`, `waitlisted`, if implemented.
 - `createdAt`, `updatedAt`.
 - A uniqueness/transaction strategy to prevent duplicate active registrations.
 
@@ -457,7 +457,7 @@ Choose either a subcollection or top-level registration model based on query and
 - **NFR-REL-04:** Errors shall be logged server-side with a correlation/request identifier where practical.
 
 ### 6.4 Usability and accessibility
-- **NFR-UX-01:** Core tasks—discover an event, view details, create a draft, publish an event, and open notifications—shall have clear navigation.
+- **NFR-UX-01:** Core tasks-discover an event, view details, create a draft, publish an event, and open notifications-shall have clear navigation.
 - **NFR-UX-02:** The interface shall be responsive for desktop, tablet, and mobile.
 - **NFR-UX-03:** Interactive controls shall have visible focus states and accessible names.
 - **NFR-UX-04:** Status shall not be communicated by colour alone; include text and/or icons.
@@ -647,27 +647,27 @@ Resolve these before or during implementation and record the chosen option in th
 
 ## 13. Suggested Delivery Phases
 
-### Phase 1 — Foundation
+### Phase 1 - Foundation
 - Confirm environment configuration and repository layout.
 - Set up Firebase Authentication and token verification in FastAPI.
 - Define Firestore collections, rules, and typed API schemas.
 - Implement a consistent error response and health endpoint.
 
-### Phase 2 — Core events
+### Phase 2 - Core events
 - Implement event draft creation, validation, publishing, editing, cancellation, and ownership checks.
 - Add event details and host profile summaries.
 - Implement safe file upload/storage for covers and payment QR images if required.
 
-### Phase 3 — Discovery
+### Phase 3 - Discovery
 - Integrate map and geocoding provider.
 - Implement event list, search/filtering, marker selection, event focus, and directions.
 - Add derived status labels and responsive fallbacks.
 
-### Phase 4 — Registration and notifications
+### Phase 4 - Registration and notifications
 - Implement the chosen registration modes.
 - Add notification records, unread count, read-state operations, and relevant triggers.
 
-### Phase 5 — Quality and launch readiness
+### Phase 5 - Quality and launch readiness
 - Complete authorization, privacy, accessibility, responsive, and error-state testing.
 - Add reporting/moderation minimums and acceptable-use/payment disclaimers.
 - Configure production hosting, environment variables, monitoring, backups/retention, and deployment checks.

@@ -500,14 +500,14 @@ Vite proxies API and health requests to `http://127.0.0.1:8000`. When serving th
 
 For day-to-day development, run the frontend and backend in separate terminals.
 
-**Terminal A — Backend**
+**Terminal A - Backend**
 ```bash
 cd backend
 # Activate .venv first
 uvicorn main:app --reload --env-file .env --host 127.0.0.1 --port 8000
 ```
 
-**Terminal B — Frontend**
+**Terminal B - Frontend**
 ```bash
 cd frontend
 npm run dev
@@ -527,9 +527,9 @@ Run linting or tests only if those scripts are configured in the project.
 
 ### Backend endpoints
 
-- `GET /health` — backend health check.
-- `GET /events` — all events, with upcoming events first.
-- `POST /events` — create an event and return it with HTTP 201. The frontend and Nginx expose this at `/api/events` by stripping the `/api` prefix before forwarding the request.
+- `GET /health` - backend health check.
+- `GET /events` - all events, with upcoming events first.
+- `POST /events` - create an event and return it with HTTP 201. The frontend and Nginx expose this at `/api/events` by stripping the `/api` prefix before forwarding the request.
 
 An event requires `title` (3–100 characters), `category`, `venue` (2–160 characters), and timezone-aware `starts_at` / `ends_at` timestamps. `ends_at` must be after `starts_at`. `description` is optional (up to 2,000 characters). Invalid inputs receive HTTP 422 responses.
 
@@ -595,7 +595,7 @@ Pushing to `main` builds and publishes the frontend and backend images to GitHub
 
 Configure these repository-level **Actions variables** for the frontend image build:
 
-- `VITE_API_BASE_URL` — `/api` when using the included Nginx reverse proxy, or the full API URL if the API is hosted separately.
+- `VITE_API_BASE_URL` - `/api` when using the included Nginx reverse proxy, or the full API URL if the API is hosted separately.
 - `VITE_FIREBASE_API_KEY`
 - `VITE_FIREBASE_AUTH_DOMAIN`
 - `VITE_FIREBASE_PROJECT_ID`
@@ -608,9 +608,9 @@ These frontend values are bundled into the frontend image. Firebase web-app conf
 
 Configure these repository **Actions secrets**:
 
-- `FIREBASE_SERVICE_ACCOUNT_JSON` — the complete Firebase Admin service-account JSON. The workflow transfers it over SSH into a mode-restricted file under the deployment user's home directory and mounts it read-only in the backend container.
-- `SERVER_SSH_KEY` and `SERVER_HOST_KEY` — deployment SSH identity and pinned host key.
-- `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` — Cloudflare Access service token.
+- `FIREBASE_SERVICE_ACCOUNT_JSON` - the complete Firebase Admin service-account JSON. The workflow transfers it over SSH into a mode-restricted file under the deployment user's home directory and mounts it read-only in the backend container.
+- `SERVER_SSH_KEY` and `SERVER_HOST_KEY` - deployment SSH identity and pinned host key.
+- `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` - Cloudflare Access service token.
 
 The deployment server must have the repository checked out at `/home/rohan/projects/attend-my-event`, Docker Compose installed, and `backend/.env` for backend runtime configuration (for example, `CORS_ORIGIN`). If the server currently has these settings in a root `.env`, move the backend settings to `backend/.env` before deploying. The workflow supplies the GHCR image and Firebase credential path at deployment time. Never commit the server `.env` or service-account JSON.
 
@@ -782,8 +782,8 @@ Suggested tools, depending on the dependencies already installed:
 
 ## Related documentation
 
-- [`SRS.md`](SRS.md) — functional and non-functional requirements, data model, business rules, workflows, acceptance criteria.
-- [`UI.md`](UI.md) — visual design system, pages, components, responsive behaviour, and wireframes.
+- [`SRS.md`](SRS.md) - functional and non-functional requirements, data model, business rules, workflows, acceptance criteria.
+- [`UI.md`](UI.md) - visual design system, pages, components, responsive behaviour, and wireframes.
 
 ---
 

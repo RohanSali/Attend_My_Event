@@ -81,7 +81,7 @@ export default function SharedEventPage({
 
   async function handleToggleInterested() {
     if (!user) {
-      onToast?.("Sign in to mark yourself as interested — you'll stay right on this event.");
+      onToast?.("Sign in to mark yourself as interested - you'll stay right on this event.");
       if (onRequireAuth) {
         onRequireAuth();
       } else {
@@ -194,7 +194,7 @@ export default function SharedEventPage({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#c8dfed] bg-white px-4 py-3 shadow-2xs">
           <p className="text-xs text-[#3e5368]">
             <span className="font-bold text-[#17324d]">Invited via link?</span>{" "}
-            Sign in to mark Interested — you’ll keep full access to this event even if it’s outside your free discovery radius.
+            Sign in to mark Interested - you’ll keep full access to this event even if it’s outside your free discovery radius.
           </p>
           <button
             type="button"

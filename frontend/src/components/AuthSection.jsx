@@ -130,7 +130,7 @@ export default function AuthSection({ onAuthSuccess, compact = false, titleOverr
           {isReset
             ? "Enter your email and we will send a password reset link."
             : isSignUp
-            ? "Free account — unlock your live neighborhood map in seconds."
+            ? "Free account - unlock your live neighborhood map in seconds."
             : "Sign in to explore nearby events, host gatherings, and share invite cards."}
         </p>
       </div>

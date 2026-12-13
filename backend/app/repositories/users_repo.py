@@ -29,7 +29,7 @@ def _tier_config() -> Dict[str, Dict[str, Any]]:
             "can_change_area": True,
             "original_price_inr": PRO_ORIGINAL_PRICE_INR,
             "current_price_inr": PRO_OFFER_PRICE_INR,
-            "offer_label": f"Launch Offer — ₹{PRO_OFFER_PRICE_INR}/mo (Reg. ₹{PRO_ORIGINAL_PRICE_INR}/mo)",
+            "offer_label": f"Launch Offer - ₹{PRO_OFFER_PRICE_INR}/mo (Reg. ₹{PRO_ORIGINAL_PRICE_INR}/mo)",
         },
     }
 

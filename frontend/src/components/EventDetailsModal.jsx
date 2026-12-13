@@ -392,7 +392,7 @@ export default function EventDetailsModal({
               <p className="mt-0.5 text-amber-900/90">
                 AttendMyEvent is solely a medium for connecting people with local events.
                 Event cancellations, entry fees, payments, and refunds are handled directly
-                between attendees and the event host — please discuss any payment or refund
+                between attendees and the event host - please discuss any payment or refund
                 matters directly with the host.
               </p>
             </div>

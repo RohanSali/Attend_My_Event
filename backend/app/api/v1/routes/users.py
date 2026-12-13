@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from app.core.config import PRO_OFFER_PRICE_INR
 from app.core.security import get_current_user, is_admin_claims
 from app.repositories import users_repo
 from app.schemas.users import (
     ProfileResponse,
     ProfileUpdate,
-    SubscriptionInfo,
     SubscriptionUpdateRequest,
 )
 
@@ -79,22 +79,25 @@ def update_my_profile(
     return updated
 
 
-@router.get("/subscription", response_model=SubscriptionInfo)
-def get_my_subscription(user: dict = Depends(get_current_user)) -> dict:
-    """Get current user's active subscription tier and limits."""
-    return users_repo.get_user_subscription(user["uid"])
-
-
 @router.post("/subscription", response_model=ProfileResponse)
 def update_my_subscription(
     body: SubscriptionUpdateRequest,
     user: dict = Depends(get_current_user),
 ) -> dict:
     """
-    Upgrade to Pro (Launch Offer ₹0/mo, regularly ₹100/mo) or switch back to Free tier.
+    Upgrade to Pro (while Launch Offer is ₹0/mo) or switch back to Free tier.
+    Prevents bypassing paid billing if PRO_OFFER_PRICE_INR is raised above 0 later.
     """
     uid = user["uid"]
     admin_flag = is_admin_claims(user)
+    if body.tier == "paid" and PRO_OFFER_PRICE_INR > 0 and not admin_flag:
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail={
+                "code": "PAYMENT_REQUIRED",
+                "message": "Direct Pro activation is only available during the ₹0 Launch Offer.",
+            },
+        )
     return users_repo.update_subscription(
         uid=uid,
         tier=body.tier,

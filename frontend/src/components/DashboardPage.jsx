@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import {
   Crosshair,
   Crown,
+  Link2,
   Loader2,
   Lock,
   MapPin,
@@ -21,8 +22,13 @@ import { eventsService } from "../services/eventsService";
 import { geocodeService } from "../services/geocodeService";
 import { sortEventsByProximity } from "../utils/distance";
 import { isExpiredAfter3Hours } from "../utils/eventStatus";
+import {
+  getUnlockedSharedEventIds,
+  removeUnlockedSharedEvent,
+} from "../utils/sharedEventAccess";
 import { useAuth } from "../contexts/AuthContext";
 import { useAppConfig } from "../contexts/AppConfigContext";
+import { useRouter } from "../contexts/RouterContext";
 import MapView from "./map/MapView";
 import EventCard from "./EventCard";
 import EventDetailsModal from "./EventDetailsModal";
@@ -36,6 +42,7 @@ export default function DashboardPage({
 }) {
   const { user, isPro } = useAuth();
   const config = useAppConfig();
+  const { navigate } = useRouter();
 
   const freeRadiusMeters = config.free_tier_radius_meters;
   const proRadiusMeters = config.pro_tier_radius_meters;
@@ -56,6 +63,7 @@ export default function DashboardPage({
   const [showAreaDropdown, setShowAreaDropdown] = useState(false);
 
   const [events, setEvents] = useState([]);
+  const [sharedEvents, setSharedEvents] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [search, setSearch] = useState("");
@@ -92,6 +100,27 @@ export default function DashboardPage({
     }, 60 * 1000);
     return () => clearInterval(interval);
   }, []);
+
+  // Deselect highlighted event when clicking outside cards, map markers/popups, or modals
+  useEffect(() => {
+    if (!selectedEvent) return;
+    function handleDocumentClick(e) {
+      if (detailsModalEvent || shareModalEvent || upgradeModalOpen) return;
+      const target = e.target;
+      if (!(target instanceof Element)) return;
+      if (
+        target.closest("[data-event-card]") ||
+        target.closest(".leaflet-marker-icon") ||
+        target.closest(".leaflet-popup") ||
+        target.closest(".leaflet-control")
+      ) {
+        return;
+      }
+      setSelectedEvent(null);
+    }
+    document.addEventListener("mousedown", handleDocumentClick);
+    return () => document.removeEventListener("mousedown", handleDocumentClick);
+  }, [selectedEvent, detailsModalEvent, shareModalEvent, upgradeModalOpen]);
 
   // Close Pro area dropdown on outside click
   useEffect(() => {
@@ -154,8 +183,36 @@ export default function DashboardPage({
     return () => window.removeEventListener("event-created", handleEventCreated);
   }, [loadEvents]);
 
+  // Load any events opened via direct shared links during this session (accessible even outside radius / Free tier)
+  useEffect(() => {
+    const ids = getUnlockedSharedEventIds();
+    if (!ids.length) {
+      setSharedEvents([]);
+      return;
+    }
+    let active = true;
+    Promise.all(
+      ids.map((id) =>
+        eventsService.getEvent(id).catch(() => {
+          removeUnlockedSharedEvent(id);
+          return null;
+        })
+      )
+    ).then((results) => {
+      if (active) {
+        setSharedEvents(results.filter(Boolean));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.uid]);
+
   const handleEventPatchLocal = useCallback((eventId, patch) => {
     setEvents((prev) =>
+      prev.map((ev) => (ev.id === eventId ? { ...ev, ...patch } : ev))
+    );
+    setSharedEvents((prev) =>
       prev.map((ev) => (ev.id === eventId ? { ...ev, ...patch } : ev))
     );
     setDetailsModalEvent((prev) =>
@@ -208,6 +265,12 @@ export default function DashboardPage({
 
     return sortEventsByProximity(filtered, activeCenter);
   }, [events, search, category, activeCenter, nowTick, config.ended_event_grace_hours]);
+
+  // Shared-link events that are outside the current nearby list (remain viewable even for Free users)
+  const outOfRangeSharedEvents = useMemo(() => {
+    const nearbyIds = new Set(events.map((e) => e.id));
+    return sharedEvents.filter((ev) => !nearbyIds.has(ev.id));
+  }, [sharedEvents, events]);
 
   const radiusLabel = formatRadiusLabel(activeRadius);
   const freeRadiusLabel = formatRadiusLabel(freeRadiusMeters);
@@ -457,6 +520,7 @@ export default function DashboardPage({
               hasCustomCenter={Boolean(isPro && customCenter)}
               radiusMeters={activeRadius}
               selectedEvent={selectedEvent}
+              onClearSelection={() => setSelectedEvent(null)}
               isAreaPinMode={isPro && isAreaPinMode}
               onPinSearchArea={handlePinSearchArea}
               onCancelAreaPin={() => setIsAreaPinMode(false)}
@@ -491,6 +555,64 @@ export default function DashboardPage({
           </div>
 
           <div className="no-scrollbar flex-1 space-y-2.5 overflow-y-auto pr-0.5 max-h-[480px] lg:max-h-none">
+            {outOfRangeSharedEvents.length > 0 && (
+              <div className="rounded-xl border border-[#c8dfed] bg-[#f4f9fc] p-2.5 space-y-2">
+                <div className="flex items-center justify-between px-0.5">
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#24577a]">
+                    <Link2 className="size-3 text-[#2f6f96]" />
+                    Opened via Shared Link
+                  </span>
+                  <span className="text-[10px] font-semibold text-[#556575]">
+                    {outOfRangeSharedEvents.length}
+                  </span>
+                </div>
+                <div className="space-y-1.5">
+                  {outOfRangeSharedEvents.map((ev) => (
+                    <div
+                      key={ev.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-[#dce3ea] bg-white px-2.5 py-2 hover:border-[#2f6f96] transition-colors"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setDetailsModalEvent(ev)}
+                        className="min-w-0 flex-1 text-left cursor-pointer"
+                      >
+                        <p className="truncate text-xs font-bold text-[#17324d]">
+                          {ev.title}
+                        </p>
+                        <p className="truncate text-[10px] text-[#657384]">
+                          {ev.venue_name} · Outside radar
+                        </p>
+                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/event/${ev.id}`)}
+                          className="rounded-md bg-[#e8f2f8] px-2 py-1 text-[10px] font-semibold text-[#24577a] hover:bg-[#d5e9f5] cursor-pointer"
+                        >
+                          Open
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            removeUnlockedSharedEvent(ev.id);
+                            setSharedEvents((prev) =>
+                              prev.filter((item) => item.id !== ev.id)
+                            );
+                          }}
+                          className="rounded-md p-1 text-[#8b98a6] hover:bg-[#f1f5f9] hover:text-[#17324d] cursor-pointer"
+                          title="Dismiss from list"
+                          aria-label="Dismiss shared event"
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {isLoading ? (
               <div className="space-y-2.5">
                 {[1, 2, 3, 4].map((i) => (
@@ -579,6 +701,14 @@ export default function DashboardPage({
           onFocusMap={(ev) => setSelectedEvent(ev)}
           onOpenShare={(ev) => setShareModalEvent(ev)}
           onEventUpdated={handleEventPatchLocal}
+          onEventDeleted={(deletedId) => {
+            setEvents((prev) => prev.filter((e) => e.id !== deletedId));
+            setSharedEvents((prev) => prev.filter((e) => e.id !== deletedId));
+            removeUnlockedSharedEvent(deletedId);
+            setSelectedEvent((prev) => (prev?.id === deletedId ? null : prev));
+            setDetailsModalEvent(null);
+            onToast?.("Event and its banner image have been deleted.");
+          }}
         />
       )}
 

@@ -40,6 +40,7 @@ export default function EventCard({
 
   return (
     <article
+      data-event-card="true"
       onClick={() => onSelect?.(event)}
       tabIndex={0}
       role="button"

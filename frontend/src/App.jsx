@@ -1,8 +1,9 @@
-import { useState } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CheckCircle2, X } from "lucide-react";
 import { useAuth } from "./contexts/AuthContext";
 import { useRouter } from "./contexts/RouterContext";
 import { useGeolocation } from "./hooks/useGeolocation";
+import { rememberUnlockedSharedEvent } from "./utils/sharedEventAccess";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import LandingPage from "./components/LandingPage";
@@ -12,6 +13,7 @@ import AdminPanelPage from "./components/AdminPanelPage";
 import SharedEventPage from "./components/SharedEventPage";
 import HostEventModal from "./components/HostEventModal";
 import ShareEventModal from "./components/ShareEventModal";
+import AuthSection from "./components/AuthSection";
 
 function App() {
   const { user, loading } = useAuth();
@@ -20,7 +22,21 @@ function App() {
 
   const [isHostModalOpen, setIsHostModalOpen] = useState(false);
   const [newlyHostedEvent, setNewlyHostedEvent] = useState(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
+
+  // Route matching
+  const isAdminRoute = pathname === "/admin82ohan" || pathname === "/admin82ohan/";
+  const isSubscriptionRoute = pathname === "/subscription" || pathname === "/subscription/";
+  const sharedEventMatch = pathname.match(/^\/event\/([^/]+)\/?$/);
+  const sharedEventId = sharedEventMatch ? decodeURIComponent(sharedEventMatch[1]) : null;
+
+  // Remember any event opened via direct shared link so the user retains access after login
+  useEffect(() => {
+    if (sharedEventId) {
+      rememberUnlockedSharedEvent(sharedEventId);
+    }
+  }, [sharedEventId]);
 
   function showToast(msg) {
     setToastMessage(msg);
@@ -40,19 +56,20 @@ function App() {
     );
   }
 
-  // Route matching
-  const isAdminRoute = pathname === "/admin82ohan" || pathname === "/admin82ohan/";
-  const isSubscriptionRoute = pathname === "/subscription" || pathname === "/subscription/";
-  const sharedEventMatch = pathname.match(/^\/event\/([^/]+)\/?$/);
-  const sharedEventId = sharedEventMatch ? decodeURIComponent(sharedEventMatch[1]) : null;
-
   function renderMainContent() {
     if (isAdminRoute) {
       return <AdminPanelPage onToast={showToast} />;
     }
 
     if (sharedEventId) {
-      return <SharedEventPage eventId={sharedEventId} onToast={showToast} />;
+      return (
+        <SharedEventPage
+          eventId={sharedEventId}
+          userCoords={userCoords}
+          onRequireAuth={() => setAuthModalOpen(true)}
+          onToast={showToast}
+        />
+      );
     }
 
     if (isSubscriptionRoute) {
@@ -100,7 +117,10 @@ function App() {
       )}
 
       {/* Full-Width Compact Navigation Bar */}
-      <Navbar onOpenHostModal={() => setIsHostModalOpen(true)} />
+      <Navbar
+        onOpenHostModal={() => setIsHostModalOpen(true)}
+        onOpenAuthModal={() => setAuthModalOpen(true)}
+      />
 
       {/* Main Content */}
       <main className="flex-1 w-full">{renderMainContent()}</main>
@@ -134,6 +154,42 @@ function App() {
           window.dispatchEvent(new Event("event-created"));
         }}
       />
+
+      {/* Inline Sign-In Modal (keeps user on shared event links after login) */}
+      {!user && authModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#17324d]/60 backdrop-blur-xs p-4"
+          onClick={() => setAuthModalOpen(false)}
+        >
+          <div
+            className="no-scrollbar relative w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(false)}
+              className="absolute right-3.5 top-3.5 z-10 rounded-lg p-1.5 text-[#657384] hover:bg-[#f1f5f9] hover:text-[#17324d] cursor-pointer"
+              aria-label="Close sign in"
+            >
+              <X className="size-4" />
+            </button>
+            <AuthSection
+              compact
+              titleOverride={
+                sharedEventId ? "Sign in to interact with this event" : undefined
+              }
+              onAuthSuccess={() => {
+                setAuthModalOpen(false);
+                showToast(
+                  sharedEventId
+                    ? "Signed in! You have full access to this shared event."
+                    : "Welcome to AttendMyEvent!"
+                );
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

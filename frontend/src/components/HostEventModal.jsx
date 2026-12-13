@@ -179,7 +179,11 @@ export default function HostEventModal({
 
     setUploadingBanner(true);
     try {
+      const previousFileId = form.cover_image_file_id;
       const uploaded = await uploadService.uploadBanner(file);
+      if (previousFileId) {
+        uploadService.deleteBanner(previousFileId).catch(() => {});
+      }
       setForm((prev) => ({
         ...prev,
         cover_image_url: uploaded.url,
@@ -260,6 +264,15 @@ export default function HostEventModal({
     setErrorMsg("");
   }
 
+  function handleCancelModal() {
+    if (isSubmitting) return;
+    if (form.cover_image_file_id) {
+      uploadService.deleteBanner(form.cover_image_file_id).catch(() => {});
+    }
+    resetForm();
+    onClose();
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
     setErrorMsg("");
@@ -323,6 +336,11 @@ export default function HostEventModal({
   }
 
   const isAreaFull = areaDensity && !areaDensity.can_host;
+  const isScheduleInvalid = Boolean(
+    form.starts_at &&
+      form.ends_at &&
+      new Date(form.ends_at).getTime() <= new Date(form.starts_at).getTime()
+  );
 
   return (
     <div
@@ -331,7 +349,7 @@ export default function HostEventModal({
       aria-modal="true"
       aria-labelledby="host-modal-title"
       onClick={(e) => {
-        if (e.target === e.currentTarget && !isSubmitting) onClose();
+        if (e.target === e.currentTarget && !isSubmitting) handleCancelModal();
       }}
     >
       <div className="no-scrollbar relative w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-2xl bg-white shadow-2xl border border-[#dce3ea]">
@@ -347,7 +365,7 @@ export default function HostEventModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleCancelModal}
             className="grid size-8 place-items-center rounded-lg text-[#657384] hover:bg-[#f3f8fb] hover:text-[#17324d] cursor-pointer"
             aria-label="Close"
           >
@@ -421,10 +439,20 @@ export default function HostEventModal({
               <input
                 type="datetime-local"
                 required
+                min={form.starts_at || undefined}
                 value={form.ends_at}
                 onChange={(e) => updateField("ends_at", e.target.value)}
-                className="w-full h-10 px-3 text-xs rounded-xl border border-[#d4dfe6] bg-white text-[#17324d] focus:border-[#2f6f96] focus:outline-none focus:ring-2 focus:ring-[#2f6f96]/20"
+                className={`w-full h-10 px-3 text-xs rounded-xl border bg-white text-[#17324d] focus:outline-none focus:ring-2 ${
+                  isScheduleInvalid
+                    ? "border-rose-400 focus:border-rose-500 focus:ring-rose-200"
+                    : "border-[#d4dfe6] focus:border-[#2f6f96] focus:ring-[#2f6f96]/20"
+                }`}
               />
+              {isScheduleInvalid && (
+                <p className="mt-1 text-[11px] font-medium text-rose-600">
+                  End date/time must be strictly after the start date/time.
+                </p>
+              )}
             </div>
           </div>
 
@@ -570,13 +598,16 @@ export default function HostEventModal({
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      if (form.cover_image_file_id) {
+                        uploadService.deleteBanner(form.cover_image_file_id).catch(() => {});
+                      }
                       setForm((p) => ({
                         ...p,
                         cover_image_url: "",
                         cover_image_file_id: "",
-                      }))
-                    }
+                      }));
+                    }}
                     className="grid size-7 place-items-center rounded-lg bg-rose-600/90 text-white shadow-xs hover:bg-rose-700 cursor-pointer"
                     aria-label="Remove banner"
                   >
@@ -713,11 +744,20 @@ export default function HostEventModal({
             />
           </div>
 
+          {/* Host Responsibility & Deletion Policy Notice */}
+          <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-[11px] leading-relaxed text-amber-900">
+            <strong>Host Notice:</strong> AttendMyEvent is only a medium for connecting people.
+            As the host, you are directly responsible for event execution, cancellations,
+            payments, and refunds. Listed events can be permanently deleted only within{" "}
+            <strong>{config.host_delete_window_minutes} minutes</strong> of posting (after
+            that, you can mark the event as cancelled).
+          </div>
+
           {/* Footer Buttons */}
           <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#eef2f6]">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleCancelModal}
               disabled={isSubmitting}
               className="rounded-xl border border-[#dce3ea] px-4 py-2 text-xs font-semibold text-[#556575] hover:bg-[#f6f8fb] cursor-pointer"
             >
@@ -725,7 +765,7 @@ export default function HostEventModal({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || uploadingBanner || isAreaFull}
+              disabled={isSubmitting || uploadingBanner || isAreaFull || isScheduleInvalid}
               className="inline-flex items-center gap-2 rounded-xl bg-[#2f6f96] px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#24577a] transition-colors disabled:opacity-50 cursor-pointer"
             >
               {isSubmitting && <Loader2 className="size-3.5 animate-spin" />}

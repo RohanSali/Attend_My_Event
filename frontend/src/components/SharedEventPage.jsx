@@ -1,18 +1,25 @@
 import { useEffect, useState } from "react";
 import {
+  AlertTriangle,
   ArrowLeft,
   Calendar,
   ExternalLink,
   Eye,
   Heart,
+  Link2,
   Loader2,
+  LogIn,
   MapPin,
   Share2,
 } from "lucide-react";
 import { eventsService } from "../services/eventsService";
 import { useAuth } from "../contexts/AuthContext";
+import { useAppConfig } from "../contexts/AppConfigContext";
 import { useRouter } from "../contexts/RouterContext";
+import { formatRadiusLabel } from "../constants/events";
+import { calculateDistanceKm, formatDistance } from "../utils/distance";
 import { formatEventRange } from "../utils/date";
+import { renderFormattedDescription } from "../utils/formatDescription";
 import {
   getEventStatus,
   getStatusBadgeClasses,
@@ -21,13 +28,21 @@ import {
 import MapView from "./map/MapView";
 import ShareEventModal from "./ShareEventModal";
 
-export default function SharedEventPage({ eventId, onToast }) {
-  const { user } = useAuth();
+export default function SharedEventPage({
+  eventId,
+  userCoords,
+  onRequireAuth,
+  onToast,
+}) {
+  const { user, isPro } = useAuth();
+  const config = useAppConfig();
   const { navigate } = useRouter();
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
   const [shareOpen, setShareOpen] = useState(false);
+
+  const viewerUid = user?.uid || null;
 
   useEffect(() => {
     let active = true;
@@ -39,7 +54,7 @@ export default function SharedEventPage({ eventId, onToast }) {
       .then((ev) => {
         if (!active) return;
         setEvent(ev);
-        if (user) {
+        if (viewerUid) {
           eventsService
             .recordView(ev.id)
             .then((res) => {
@@ -62,12 +77,16 @@ export default function SharedEventPage({ eventId, onToast }) {
     return () => {
       active = false;
     };
-  }, [eventId]);
+  }, [eventId, viewerUid]);
 
   async function handleToggleInterested() {
     if (!user) {
-      onToast?.("Sign in to mark yourself as interested!");
-      navigate("/");
+      onToast?.("Sign in to mark yourself as interested — you'll stay right on this event.");
+      if (onRequireAuth) {
+        onRequireAuth();
+      } else {
+        navigate("/");
+      }
       return;
     }
     try {
@@ -120,6 +139,25 @@ export default function SharedEventPage({ eventId, onToast }) {
   }
 
   const st = getEventStatus(event);
+  const distanceKm =
+    userCoords?.lat !== undefined &&
+    userCoords?.lng !== undefined &&
+    event.location?.lat !== undefined &&
+    event.location?.lng !== undefined
+      ? calculateDistanceKm(
+          userCoords.lat,
+          userCoords.lng,
+          event.location.lat,
+          event.location.lng
+        )
+      : null;
+  const distanceLabel = formatDistance(distanceKm);
+  const userRadiusMeters = isPro
+    ? config.pro_tier_radius_meters
+    : config.free_tier_radius_meters;
+  const isOutOfRadarRange =
+    distanceKm !== null && distanceKm * 1000 > userRadiusMeters;
+
   const directionsUrl =
     event.location?.lat !== undefined && event.location?.lng !== undefined
       ? `https://www.google.com/maps/dir/?api=1&destination=${event.location.lat},${event.location.lng}`
@@ -129,14 +167,45 @@ export default function SharedEventPage({ eventId, onToast }) {
 
   return (
     <div className="mx-auto max-w-4xl px-4 sm:px-6 py-7 space-y-5">
-      <button
-        type="button"
-        onClick={() => navigate("/")}
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#556575] hover:text-[#17324d] cursor-pointer"
-      >
-        <ArrowLeft className="size-3.5" />
-        {user ? "Back to Live Radar Dashboard" : "Explore AttendMyEvent"}
-      </button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => navigate("/")}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#556575] hover:text-[#17324d] cursor-pointer"
+        >
+          <ArrowLeft className="size-3.5" />
+          {user ? "Back to Live Radar Dashboard" : "Explore AttendMyEvent"}
+        </button>
+
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#c8dfed] bg-[#e8f2f8] px-3 py-1 text-[11px] font-semibold text-[#24577a]">
+          <Link2 className="size-3.5 text-[#2f6f96]" />
+          <span>
+            Shared via direct link
+            {distanceLabel
+              ? isOutOfRadarRange
+                ? ` · ${distanceLabel} (outside ${formatRadiusLabel(userRadiusMeters)} radar)`
+                : ` · ${distanceLabel}`
+              : ""}
+          </span>
+        </span>
+      </div>
+
+      {!user && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#c8dfed] bg-white px-4 py-3 shadow-2xs">
+          <p className="text-xs text-[#3e5368]">
+            <span className="font-bold text-[#17324d]">Invited via link?</span>{" "}
+            Sign in to mark Interested — you’ll keep full access to this event even if it’s outside your free discovery radius.
+          </p>
+          <button
+            type="button"
+            onClick={() => onRequireAuth?.()}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#2f6f96] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#24577a] cursor-pointer"
+          >
+            <LogIn className="size-3.5" />
+            <span>Sign in</span>
+          </button>
+        </div>
+      )}
 
       <div className="overflow-hidden rounded-2xl border border-[#dce3ea] bg-white shadow-sm">
         {event.cover_image_url && (
@@ -240,8 +309,8 @@ export default function SharedEventPage({ eventId, onToast }) {
           </div>
 
           {event.description && (
-            <div className="rounded-xl bg-[#f8fafc] border border-[#eef2f6] p-4 text-sm text-[#334155] leading-relaxed whitespace-pre-wrap">
-              {event.description}
+            <div className="rounded-xl bg-[#f8fafc] border border-[#eef2f6] p-4 text-sm text-[#334155] leading-relaxed">
+              {renderFormattedDescription(event.description)}
             </div>
           )}
 
@@ -255,6 +324,22 @@ export default function SharedEventPage({ eventId, onToast }) {
               />
             </div>
           )}
+
+          {/* Public Platform Warning Banner */}
+          <div
+            role="note"
+            className="flex items-start gap-2.5 rounded-xl border border-amber-300/80 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-950"
+          >
+            <AlertTriangle className="size-4 shrink-0 text-amber-600 mt-0.5" />
+            <div>
+              <p className="font-bold text-amber-950">Important Platform Notice</p>
+              <p className="mt-0.5 text-amber-900/90">
+                AttendMyEvent is solely a medium for connecting people with local events.
+                Event cancellations, entry fees, payments, and refunds must be discussed
+                directly with the event host.
+              </p>
+            </div>
+          </div>
         </div>
       </div>
 

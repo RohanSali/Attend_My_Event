@@ -1,16 +1,9 @@
 import math
 from typing import Any, Dict, List, Optional
 import httpx
-from ..core.config import (
-    AREA_CLUSTER_DIAMETER_METERS,
-    AREA_CLUSTER_RADIUS_METERS,
-    MAX_EVENTS_IN_AREA_CLUSTER,
-)
+from ..core.config import AREA_CLUSTER_RADIUS_METERS
 
 EARTH_RADIUS_METERS = 6_371_000.0
-AREA_DIAMETER_METERS = AREA_CLUSTER_DIAMETER_METERS
-AREA_RADIUS_METERS = AREA_CLUSTER_RADIUS_METERS
-MAX_EVENTS_IN_20M_AREA = MAX_EVENTS_IN_AREA_CLUSTER
 
 NOMINATIM_BASE = "https://nominatim.openstreetmap.org"
 NOMINATIM_HEADERS = {
@@ -56,16 +49,18 @@ def count_events_within_20m_circle(
         pts.append((float(ev_lat), float(ev_lng)))
 
     direct_count = sum(
-        1 for p_lat, p_lng in pts if haversine_meters(lat, lng, p_lat, p_lng) <= AREA_RADIUS_METERS
+        1
+        for p_lat, p_lng in pts
+        if haversine_meters(lat, lng, p_lat, p_lng) <= AREA_CLUSTER_RADIUS_METERS
     )
 
     max_neighbor_cluster = direct_count
     for p_lat, p_lng in pts:
-        if haversine_meters(lat, lng, p_lat, p_lng) <= AREA_RADIUS_METERS:
+        if haversine_meters(lat, lng, p_lat, p_lng) <= AREA_CLUSTER_RADIUS_METERS:
             cluster_size = sum(
                 1
                 for o_lat, o_lng in pts
-                if haversine_meters(p_lat, p_lng, o_lat, o_lng) <= AREA_RADIUS_METERS
+                if haversine_meters(p_lat, p_lng, o_lat, o_lng) <= AREA_CLUSTER_RADIUS_METERS
             )
             if cluster_size > max_neighbor_cluster:
                 max_neighbor_cluster = cluster_size

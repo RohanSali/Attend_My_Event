@@ -18,7 +18,7 @@ import { formatRadiusLabel } from "../constants/events";
 import { logoutUser } from "../services/authService";
 import { userService } from "../services/userService";
 
-export default function Navbar({ onOpenHostModal }) {
+export default function Navbar({ onOpenHostModal, onOpenAuthModal }) {
   const { user, profile, setProfile, isPro, isAdmin } = useAuth();
   const config = useAppConfig();
   const { pathname, navigate } = useRouter();
@@ -526,12 +526,28 @@ export default function Navbar({ onOpenHostModal }) {
             </>
           ) : (
             <div className="flex items-center gap-2">
-              <a
-                href="#auth-section"
-                className="rounded-lg bg-[#2f6f96] px-4 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#24577a]"
-              >
-                Sign in
-              </a>
+              {pathname === "/" ? (
+                <a
+                  href="#auth-section"
+                  className="rounded-lg bg-[#2f6f96] px-4 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#24577a]"
+                >
+                  Sign in
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (onOpenAuthModal) {
+                      onOpenAuthModal();
+                    } else {
+                      navigate("/");
+                    }
+                  }}
+                  className="rounded-lg bg-[#2f6f96] px-4 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#24577a] cursor-pointer"
+                >
+                  Sign in
+                </button>
+              )}
             </div>
           )}
         </div>

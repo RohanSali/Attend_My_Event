@@ -1,17 +1,22 @@
 import { useState, useEffect } from "react";
 import {
-  Calendar,
   Check,
   Copy,
   Download,
   ExternalLink,
   Link2,
-  MapPin,
+  Loader2,
   MessageCircle,
   Share2,
   Sparkles,
   X,
 } from "lucide-react";
+import {
+  buildProfessionalShareMessage,
+  generateEventCardBlob,
+  getEventShareUrl,
+} from "../utils/shareCard";
+import { eventsService } from "../services/eventsService";
 
 function InstagramIcon({ className = "size-4" }) {
   return (
@@ -31,14 +36,6 @@ function InstagramIcon({ className = "size-4" }) {
     </svg>
   );
 }
-import { formatEventRange } from "../utils/date";
-import { getStatusLabel } from "../utils/eventStatus";
-import {
-  buildProfessionalShareMessage,
-  generateEventCardBlob,
-  getEventShareUrl,
-} from "../utils/shareCard";
-import { eventsService } from "../services/eventsService";
 
 export default function ShareEventModal({
   event,
@@ -47,6 +44,9 @@ export default function ShareEventModal({
   onShared,
   justPublished = false,
 }) {
+  const [cardFormat, setCardFormat] = useState("post"); // "post" (4:5) | "story" (9:16)
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [renderingPreview, setRenderingPreview] = useState(false);
   const [copiedState, setCopiedState] = useState("");
   const [downloadingFormat, setDownloadingFormat] = useState("");
   const [draftMessage, setDraftMessage] = useState("");
@@ -58,10 +58,34 @@ export default function ShareEventModal({
     }
   }, [event]);
 
+  // Render pixel-accurate preview directly from the exact PNG invitation card generator
+  useEffect(() => {
+    if (!isOpen || !event) return;
+    let active = true;
+    let createdObjectUrl = "";
+
+    setRenderingPreview(true);
+    generateEventCardBlob(event, cardFormat)
+      .then((blob) => {
+        if (!active || !blob) return;
+        createdObjectUrl = URL.createObjectURL(blob);
+        setPreviewUrl(createdObjectUrl);
+      })
+      .finally(() => {
+        if (active) setRenderingPreview(false);
+      });
+
+    return () => {
+      active = false;
+      if (createdObjectUrl) {
+        URL.revokeObjectURL(createdObjectUrl);
+      }
+    };
+  }, [isOpen, event, cardFormat]);
+
   if (!isOpen || !event) return null;
 
   const eventUrl = getEventShareUrl(event.id);
-  const statusLabel = getStatusLabel(event);
 
   async function trackShare() {
     try {
@@ -76,7 +100,7 @@ export default function ShareEventModal({
 
   function flashCopied(label) {
     setCopiedState(label);
-    setTimeout(() => setCopiedState(""), 2500);
+    setTimeout(() => setCopiedState(""), 2600);
   }
 
   async function handleCopyLink() {
@@ -85,7 +109,7 @@ export default function ShareEventModal({
       flashCopied("link");
       trackShare();
     } catch {
-      // ignore clipboard errors
+      // ignore
     }
   }
 
@@ -105,7 +129,7 @@ export default function ShareEventModal({
     trackShare();
   }
 
-  async function handleDownloadCard(format = "post") {
+  async function handleDownloadCard(format = cardFormat) {
     setDownloadingFormat(format);
     try {
       const blob = await generateEventCardBlob(event, format);
@@ -130,6 +154,7 @@ export default function ShareEventModal({
   }
 
   async function handleInstagramStory() {
+    setCardFormat("story");
     await handleDownloadCard("story");
     try {
       await navigator.clipboard.writeText(eventUrl);
@@ -153,7 +178,7 @@ export default function ShareEventModal({
   async function handleNativeShare() {
     if (!navigator.share) return;
     try {
-      const blob = await generateEventCardBlob(event, "post");
+      const blob = await generateEventCardBlob(event, cardFormat);
       const file = blob
         ? new File([blob], "attendmyevent-invite.png", { type: "image/png" })
         : null;
@@ -173,7 +198,7 @@ export default function ShareEventModal({
       }
       trackShare();
     } catch {
-      // User dismissed share sheet
+      // Dismissed
     }
   }
 
@@ -187,7 +212,7 @@ export default function ShareEventModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="no-scrollbar relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl border border-[#dce3ea]">
+      <div className="no-scrollbar relative w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-2xl bg-white shadow-2xl border border-[#dce3ea]">
         {/* Header */}
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#eef2f6] bg-white/95 backdrop-blur-xs px-5 py-3.5">
           <div>
@@ -201,7 +226,7 @@ export default function ShareEventModal({
               </span>
             )}
             <h2 id="share-modal-title" className="text-base sm:text-lg font-bold text-[#17324d]">
-              {justPublished ? "Invite People to Your Event" : "Share Event Card & Invite"}
+              {justPublished ? "Invite People to Your Event" : "Share Event Invitation Card"}
             </h2>
           </div>
           <button
@@ -215,102 +240,73 @@ export default function ShareEventModal({
         </div>
 
         {/* Body */}
-        <div className="p-5 grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
-          {/* LEFT: Predesigned Visual Invitation Card Preview */}
+        <div className="p-5 grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+          {/* LEFT: Pixel-Accurate Live Invitation Card Preview */}
           <div className="md:col-span-5 space-y-3">
-            <div className="overflow-hidden rounded-2xl bg-[#17324d] p-3 text-white shadow-lg">
-              <div className="flex items-center justify-between mb-2.5 px-1">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold tracking-tight">
-                  <span className="grid size-4 place-items-center rounded bg-[#2f6f96] text-[10px] font-bold text-white">
-                    a
-                  </span>
-                  attend<span className="font-medium text-[#8bc4e4]">my</span>event
-                </span>
-                <span className="rounded-full bg-[#f4a340]/20 px-2 py-0.5 text-[8px] font-bold tracking-wider text-[#ffc46f] uppercase">
-                  Invitation
-                </span>
-              </div>
+            {/* Format Switcher */}
+            <div className="grid grid-cols-2 rounded-xl bg-[#f1f5f9] p-1 text-[11px] font-semibold">
+              <button
+                type="button"
+                onClick={() => setCardFormat("post")}
+                className={`rounded-lg py-1.5 transition-all cursor-pointer ${
+                  cardFormat === "post"
+                    ? "bg-white text-[#17324d] shadow-xs"
+                    : "text-[#657384] hover:text-[#17324d]"
+                }`}
+              >
+                Post Card (4:5)
+              </button>
+              <button
+                type="button"
+                onClick={() => setCardFormat("story")}
+                className={`rounded-lg py-1.5 transition-all cursor-pointer ${
+                  cardFormat === "story"
+                    ? "bg-white text-[#17324d] shadow-xs"
+                    : "text-[#657384] hover:text-[#17324d]"
+                }`}
+              >
+                Story Card (9:16)
+              </button>
+            </div>
 
-              <div className="overflow-hidden rounded-xl bg-white text-[#17324d]">
-                {event.cover_image_url ? (
-                  <div className="relative h-28 w-full overflow-hidden bg-[#17324d]">
-                    <img
-                      src={event.cover_image_url}
-                      alt={event.title}
-                      className="size-full object-cover"
-                    />
-                    <span className="absolute top-2 left-2 rounded-full bg-white/95 px-2 py-0.5 text-[9px] font-bold text-[#17324d]">
-                      {event.category}
-                    </span>
-                    <span className="absolute top-2 right-2 rounded-full bg-[#f4a340] px-2 py-0.5 text-[9px] font-bold text-[#17324d]">
-                      {statusLabel}
-                    </span>
-                  </div>
-                ) : (
-                  <div className="relative h-20 w-full bg-gradient-to-r from-[#24577a] to-[#2f6f96] p-2.5 flex items-start justify-between">
-                    <span className="rounded-full bg-white/95 px-2 py-0.5 text-[9px] font-bold text-[#17324d]">
-                      {event.category}
-                    </span>
-                    <span className="rounded-full bg-[#f4a340] px-2 py-0.5 text-[9px] font-bold text-[#17324d]">
-                      {statusLabel}
-                    </span>
-                  </div>
-                )}
-
-                <div className="p-3 space-y-2">
-                  <h3 className="text-sm font-extrabold leading-snug text-[#17324d] line-clamp-2">
-                    {event.title}
-                  </h3>
-                  <div className="space-y-1 rounded-lg bg-[#f6f8fb] p-2 text-[10px] text-[#3e5368]">
-                    <p className="flex items-center gap-1.5 font-semibold">
-                      <Calendar className="size-3 text-[#2f6f96] shrink-0" />
-                      <span className="truncate">
-                        {formatEventRange(event.start_at, event.end_at)}
-                      </span>
-                    </p>
-                    <p className="flex items-center gap-1.5 font-medium">
-                      <MapPin className="size-3 text-[#f4a340] shrink-0" />
-                      <span className="truncate">{event.venue_name}</span>
-                    </p>
-                  </div>
-                  <div className="flex items-center justify-between pt-1 text-[9px] text-[#657384]">
-                    <span className="font-semibold truncate">
-                      Host: {event.host_name || "Event Host"}
-                    </span>
-                    <span className="font-bold text-[#2f6f96]">
-                      {event.interested_count || 0} interested
-                    </span>
-                  </div>
+            {/* Rendered Card Image Frame */}
+            <div className="flex items-center justify-center rounded-2xl border border-[#dce3ea] bg-[#f6f8fb] p-2.5 min-h-[300px]">
+              {renderingPreview && !previewUrl ? (
+                <div className="flex flex-col items-center gap-2 text-xs text-[#657384]">
+                  <Loader2 className="size-5 animate-spin text-[#2f6f96]" />
+                  <span>Rendering card...</span>
                 </div>
-              </div>
+              ) : previewUrl ? (
+                <img
+                  src={previewUrl}
+                  alt={`Invitation card preview for ${event.title}`}
+                  className={`rounded-xl shadow-md object-contain ${
+                    cardFormat === "story" ? "max-h-[410px] w-auto" : "w-full h-auto"
+                  }`}
+                />
+              ) : null}
             </div>
 
-            {/* Download Card PNG Buttons */}
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => handleDownloadCard("post")}
-                disabled={Boolean(downloadingFormat)}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#dce3ea] bg-white px-2.5 py-2 text-[11px] font-semibold text-[#17324d] hover:bg-[#f3f8fb] hover:border-[#2f6f96] transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <Download className="size-3.5 text-[#2f6f96]" />
-                <span>{downloadingFormat === "post" ? "Saving..." : "Post Card"}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDownloadCard("story")}
-                disabled={Boolean(downloadingFormat)}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#dce3ea] bg-white px-2.5 py-2 text-[11px] font-semibold text-[#17324d] hover:bg-[#f3f8fb] hover:border-[#2f6f96] transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <Download className="size-3.5 text-[#f4a340]" />
-                <span>{downloadingFormat === "story" ? "Saving..." : "Story 9:16"}</span>
-              </button>
-            </div>
+            {/* Download Active Card PNG Button */}
+            <button
+              type="button"
+              onClick={() => handleDownloadCard(cardFormat)}
+              disabled={Boolean(downloadingFormat)}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#17324d] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#24577a] transition-colors shadow-xs cursor-pointer disabled:opacity-50"
+            >
+              <Download className="size-3.5 text-[#ffc46f]" />
+              <span>
+                {downloadingFormat
+                  ? "Saving PNG..."
+                  : cardFormat === "story"
+                  ? "Download Story Card (PNG)"
+                  : "Download Post Card (PNG)"}
+              </span>
+            </button>
           </div>
 
           {/* RIGHT: Direct Share Channels + Drafted Professional Message */}
           <div className="md:col-span-7 space-y-4">
-            {/* Quick Channels */}
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-[#657384] mb-2">
                 Share Directly
@@ -375,7 +371,7 @@ export default function ShareEventModal({
 
               {copiedState === "insta-story" && (
                 <p className="mt-2 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-[11px] text-emerald-800">
-                  9:16 Story Card downloaded & event link copied! Add the image to your Instagram Story and paste the Link Sticker.
+                  9:16 Story Card downloaded &amp; event link copied! Add the image to your Instagram Story and paste the Link Sticker.
                 </p>
               )}
               {copiedState === "insta-dm" && (

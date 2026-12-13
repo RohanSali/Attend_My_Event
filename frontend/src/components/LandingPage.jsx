@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   ArrowDown,
   CalendarClock,
   Check,
@@ -488,6 +489,20 @@ export default function LandingPage({ onAuthSuccess }) {
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Public Platform Disclaimer Banner */}
+        <div
+          role="note"
+          className="mt-6 flex items-start gap-3 rounded-2xl border border-amber-300/80 bg-amber-50 px-5 py-4 text-xs leading-relaxed text-amber-950"
+        >
+          <AlertTriangle className="size-4 shrink-0 text-amber-600 mt-0.5" />
+          <p>
+            <strong>Platform Notice:</strong> AttendMyEvent is purely a medium for connecting
+            people with local events and communities. Any event cancellation, entry fee,
+            payment, or refund is directly between attendees and the event host — please
+            coordinate directly with the host for all payment or refund inquiries.
+          </p>
         </div>
       </section>
     </div>

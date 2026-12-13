@@ -27,6 +27,7 @@ import { eventsService } from "../services/eventsService";
 import { formatEventDateTime } from "../utils/date";
 import {
   getEventStatus,
+  getRemainingHostDeleteMinutes,
   getStatusBadgeClasses,
   getStatusLabel,
 } from "../utils/eventStatus";
@@ -396,6 +397,11 @@ export default function SubscriptionPage({ onToast }) {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {myEvents.map((ev) => {
               const st = getEventStatus(ev);
+              const deleteMinsLeft = getRemainingHostDeleteMinutes(
+                ev,
+                config.host_delete_window_minutes
+              );
+              const canDelete = deleteMinsLeft > 0;
               return (
                 <div
                   key={ev.id}
@@ -451,20 +457,23 @@ export default function SubscriptionPage({ onToast }) {
                         <button
                           type="button"
                           onClick={() => handleCancelEvent(ev.id)}
-                          className="grid size-7 place-items-center rounded-lg border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 cursor-pointer"
-                          title="Cancel event"
+                          className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer"
+                          title="Mark event as cancelled"
                         >
-                          <XCircle className="size-3.5" />
+                          <XCircle className="size-3" /> Cancel
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteEvent(ev.id)}
-                        className="grid size-7 place-items-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer"
-                        title="Delete event"
-                      >
-                        <Trash2 className="size-3.5" />
-                      </button>
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteEvent(ev.id)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                          title={`Delete available for ${deleteMinsLeft} more min (within ${config.host_delete_window_minutes}m of listing)`}
+                        >
+                          <Trash2 className="size-3" />
+                          <span>{deleteMinsLeft}m</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>

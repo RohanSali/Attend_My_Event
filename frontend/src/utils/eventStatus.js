@@ -1,7 +1,25 @@
 import {
   ENDED_EVENT_GRACE_HOURS,
+  HOST_DELETE_WINDOW_MINUTES,
   STARTING_SOON_THRESHOLD_MINUTES,
 } from "../constants/events";
+
+/**
+ * Returns remaining whole minutes a host can still delete their event,
+ * or 0 if the delete window (default 30 min after listing) has expired.
+ */
+export function getRemainingHostDeleteMinutes(
+  event,
+  windowMinutes = HOST_DELETE_WINDOW_MINUTES,
+  nowMs = Date.now()
+) {
+  if (!event?.created_at) return 0;
+  const createdMs = new Date(event.created_at).getTime();
+  if (Number.isNaN(createdMs)) return 0;
+  const remainingMs = createdMs + windowMinutes * 60 * 1000 - nowMs;
+  if (remainingMs <= 0) return 0;
+  return Math.ceil(remainingMs / (60 * 1000));
+}
 
 export function isExpiredAfter3Hours(
   event,

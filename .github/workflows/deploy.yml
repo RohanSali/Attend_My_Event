@@ -95,6 +95,7 @@ jobs:
             VITE_MAX_EVENTS_IN_AREA_CLUSTER=${{ vars.MAX_EVENTS_IN_AREA_CLUSTER || '5' }}
             VITE_ENDED_EVENT_GRACE_HOURS=${{ vars.ENDED_EVENT_GRACE_HOURS || '3' }}
             VITE_STARTING_SOON_THRESHOLD_MINUTES=${{ vars.STARTING_SOON_THRESHOLD_MINUTES || '45' }}
+            VITE_HOST_DELETE_WINDOW_MINUTES=${{ vars.HOST_DELETE_WINDOW_MINUTES || '30' }}
             VITE_MAX_BANNER_SIZE_MB=${{ vars.MAX_BANNER_SIZE_MB || '5' }}
           tags: |
             ${{ steps.image.outputs.prefix }}/frontend:${{ github.sha }}
@@ -195,6 +196,7 @@ jobs:
           MAX_EVENTS_IN_AREA_CLUSTER: ${{ vars.MAX_EVENTS_IN_AREA_CLUSTER }}
           ENDED_EVENT_GRACE_HOURS: ${{ vars.ENDED_EVENT_GRACE_HOURS }}
           STARTING_SOON_THRESHOLD_MINUTES: ${{ vars.STARTING_SOON_THRESHOLD_MINUTES }}
+          HOST_DELETE_WINDOW_MINUTES: ${{ vars.HOST_DELETE_WINDOW_MINUTES }}
           MAX_BANNER_SIZE_MB: ${{ vars.MAX_BANNER_SIZE_MB }}
 
         run: |
@@ -243,6 +245,7 @@ jobs:
             printf 'export CFG_MAX_EVENTS_IN_AREA_CLUSTER=%q\n' "$MAX_EVENTS_IN_AREA_CLUSTER"
             printf 'export CFG_ENDED_EVENT_GRACE_HOURS=%q\n' "$ENDED_EVENT_GRACE_HOURS"
             printf 'export CFG_STARTING_SOON_THRESHOLD_MINUTES=%q\n' "$STARTING_SOON_THRESHOLD_MINUTES"
+            printf 'export CFG_HOST_DELETE_WINDOW_MINUTES=%q\n' "$HOST_DELETE_WINDOW_MINUTES"
             printf 'export CFG_MAX_BANNER_SIZE_MB=%q\n' "$MAX_BANNER_SIZE_MB"
 
             cat <<'REMOTE'
@@ -293,6 +296,7 @@ jobs:
           env_tmp="$(mktemp "$PROJECT_DIR/backend/.env.XXXXXX")"
           trap 'rm -f "$env_tmp"' EXIT
           {
+            printf 'APP_ENV=production\n'
             printf 'CORS_ORIGIN=%s\n' "$(resolve_env_value CORS_ORIGIN "$CFG_CORS_ORIGIN" "https://attendmyevent.rohansali.online")"
             printf 'IMAGEKIT_PUBLIC_KEY=%s\n' "$(resolve_env_value IMAGEKIT_PUBLIC_KEY "$CFG_IMAGEKIT_PUBLIC_KEY" "")"
             printf 'IMAGEKIT_PRIVATE_KEY=%s\n' "$(resolve_env_value IMAGEKIT_PRIVATE_KEY "$CFG_IMAGEKIT_PRIVATE_KEY" "")"
@@ -307,6 +311,7 @@ jobs:
             printf 'MAX_EVENTS_IN_AREA_CLUSTER=%s\n' "$(resolve_env_value MAX_EVENTS_IN_AREA_CLUSTER "$CFG_MAX_EVENTS_IN_AREA_CLUSTER" "5")"
             printf 'ENDED_EVENT_GRACE_HOURS=%s\n' "$(resolve_env_value ENDED_EVENT_GRACE_HOURS "$CFG_ENDED_EVENT_GRACE_HOURS" "3")"
             printf 'STARTING_SOON_THRESHOLD_MINUTES=%s\n' "$(resolve_env_value STARTING_SOON_THRESHOLD_MINUTES "$CFG_STARTING_SOON_THRESHOLD_MINUTES" "45")"
+            printf 'HOST_DELETE_WINDOW_MINUTES=%s\n' "$(resolve_env_value HOST_DELETE_WINDOW_MINUTES "$CFG_HOST_DELETE_WINDOW_MINUTES" "30")"
             printf 'MAX_BANNER_SIZE_MB=%s\n' "$(resolve_env_value MAX_BANNER_SIZE_MB "$CFG_MAX_BANNER_SIZE_MB" "5")"
           } > "$env_tmp"
           chmod 600 "$env_tmp"

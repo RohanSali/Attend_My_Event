@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  AlertTriangle,
   Calendar,
   Crown,
   ExternalLink,
@@ -8,53 +9,22 @@ import {
   MapPin,
   Navigation,
   Share2,
+  Trash2,
   X,
+  XCircle,
 } from "lucide-react";
 import {
   getEventStatus,
+  getRemainingHostDeleteMinutes,
   getStatusLabel,
   getStatusBadgeClasses,
 } from "../utils/eventStatus";
 import { formatEventRange, formatEventDateTime } from "../utils/date";
 import { calculateDistanceKm, formatDistance } from "../utils/distance";
+import { renderFormattedDescription } from "../utils/formatDescription";
 import { eventsService } from "../services/eventsService";
 import { useAuth } from "../contexts/AuthContext";
-
-function renderFormattedDescription(text) {
-  if (!text) return null;
-  // Safe lightweight markdown renderer (bold, italic, URLs) without dangerouslySetInnerHTML
-  const lines = text.split("\n");
-  return lines.map((line, lineIdx) => {
-    const tokens = line.split(/(\*\*[^*]+\*\*|https?:\/\/[^\s)]+)/g);
-    return (
-      <p key={lineIdx} className={lineIdx > 0 ? "mt-1.5" : ""}>
-        {tokens.map((tok, i) => {
-          if (tok.startsWith("**") && tok.endsWith("**") && tok.length > 4) {
-            return (
-              <strong key={i} className="font-semibold text-[#17324d]">
-                {tok.slice(2, -2)}
-              </strong>
-            );
-          }
-          if (/^https?:\/\//.test(tok)) {
-            return (
-              <a
-                key={i}
-                href={tok}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[#2f6f96] underline break-all hover:text-[#17324d]"
-              >
-                {tok}
-              </a>
-            );
-          }
-          return <span key={i}>{tok}</span>;
-        })}
-      </p>
-    );
-  });
-}
+import { useAppConfig } from "../contexts/AppConfigContext";
 
 export default function EventDetailsModal({
   event,
@@ -63,21 +33,25 @@ export default function EventDetailsModal({
   onFocusMap,
   onOpenShare,
   onEventUpdated,
+  onEventDeleted,
 }) {
   const { user } = useAuth();
+  const config = useAppConfig();
   const [viewsCount, setViewsCount] = useState(event?.views_count || 0);
   const [sharesCount, setSharesCount] = useState(event?.shares_count || 0);
   const [interestedCount, setInterestedCount] = useState(event?.interested_count || 0);
   const [isInterested, setIsInterested] = useState(Boolean(event?.is_interested));
   const [togglingInterest, setTogglingInterest] = useState(false);
+  const [hostActionBusy, setHostActionBusy] = useState(false);
+  const [hostActionError, setHostActionError] = useState("");
 
-  // Sync local metrics when event changes & record per-user unique view on backend
   useEffect(() => {
     if (!event?.id) return;
     setViewsCount(event.views_count || 0);
     setSharesCount(event.shares_count || 0);
     setInterestedCount(event.interested_count || 0);
     setIsInterested(Boolean(event.is_interested));
+    setHostActionError("");
 
     if (user) {
       eventsService
@@ -93,7 +67,6 @@ export default function EventDetailsModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [event?.id, user?.uid]);
 
-  // Keep synced if parent updates shares_count externally
   useEffect(() => {
     if (event?.shares_count !== undefined) {
       setSharesCount(event.shares_count);
@@ -127,6 +100,12 @@ export default function EventDetailsModal({
           event.venue_name || event.title
         )}`;
 
+  const isHost = Boolean(user?.uid && event.host_uid === user.uid);
+  const remainingDeleteMins = isHost
+    ? getRemainingHostDeleteMinutes(event, config.host_delete_window_minutes)
+    : 0;
+  const canHostDelete = isHost && remainingDeleteMins > 0;
+
   async function handleToggleInterested() {
     if (!user || togglingInterest) return;
     setTogglingInterest(true);
@@ -146,11 +125,53 @@ export default function EventDetailsModal({
         });
       }
     } catch {
-      // Revert on failure
       setIsInterested(!optimisticInterested);
       setInterestedCount(interestedCount);
     } finally {
       setTogglingInterest(false);
+    }
+  }
+
+  async function handleHostCancel() {
+    if (hostActionBusy) return;
+    if (
+      !window.confirm(
+        "Mark this event as Cancelled? Attendees will see the Cancelled status and should contact you directly regarding any refunds."
+      )
+    ) {
+      return;
+    }
+    setHostActionBusy(true);
+    setHostActionError("");
+    try {
+      const updated = await eventsService.cancelEvent(event.id);
+      onEventUpdated?.(event.id, updated);
+    } catch (err) {
+      setHostActionError(err.message || "Failed to cancel event.");
+    } finally {
+      setHostActionBusy(false);
+    }
+  }
+
+  async function handleHostDelete() {
+    if (hostActionBusy || !canHostDelete) return;
+    if (
+      !window.confirm(
+        "Permanently delete this event and its ImageKit banner? This cannot be undone."
+      )
+    ) {
+      return;
+    }
+    setHostActionBusy(true);
+    setHostActionError("");
+    try {
+      await eventsService.deleteEvent(event.id);
+      onEventDeleted?.(event.id);
+      onClose();
+    } catch (err) {
+      setHostActionError(err.message || "Failed to delete event.");
+    } finally {
+      setHostActionBusy(false);
     }
   }
 
@@ -164,9 +185,7 @@ export default function EventDetailsModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      {/* Hidden scrollbar popup per requirement #7 */}
       <div className="no-scrollbar relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white shadow-2xl border border-[#dce3ea]">
-        {/* Cover Banner if uploaded to ImageKit */}
         {event.cover_image_url ? (
           <div className="relative h-48 sm:h-56 w-full bg-[#17324d] overflow-hidden">
             <img
@@ -223,7 +242,6 @@ export default function EventDetailsModal({
           </div>
         )}
 
-        {/* Modal Content */}
         <div className="p-5 sm:p-6 space-y-4">
           <h2
             id="event-details-title"
@@ -279,7 +297,15 @@ export default function EventDetailsModal({
 
               <button
                 type="button"
-                onClick={() => onOpenShare?.({ ...event, views_count: viewsCount, shares_count: sharesCount, interested_count: interestedCount, is_interested: isInterested })}
+                onClick={() =>
+                  onOpenShare?.({
+                    ...event,
+                    views_count: viewsCount,
+                    shares_count: sharesCount,
+                    interested_count: interestedCount,
+                    is_interested: isInterested,
+                  })
+                }
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#e8f2f8] border border-[#c8dfed] px-3 py-1.5 text-xs font-semibold text-[#17324d] hover:bg-[#d7eaf5] transition-colors cursor-pointer"
               >
                 <Share2 className="size-3.5 text-[#2f6f96]" />
@@ -355,35 +381,82 @@ export default function EventDetailsModal({
             </div>
           </div>
 
-          <p className="text-[10px] text-[#8996a3] leading-relaxed">
-            Event details & any entry fee instructions are provided directly by the host.
-            AttendMyEvent does not collect or verify external event payments.
-          </p>
+          {/* Public Platform Warning Banner */}
+          <div
+            role="note"
+            className="flex items-start gap-2.5 rounded-xl border border-amber-300/80 bg-amber-50 px-3.5 py-3 text-[11px] leading-relaxed text-amber-950"
+          >
+            <AlertTriangle className="size-4 shrink-0 text-amber-600 mt-0.5" />
+            <div>
+              <p className="font-bold text-amber-950">Important Platform Notice</p>
+              <p className="mt-0.5 text-amber-900/90">
+                AttendMyEvent is solely a medium for connecting people with local events.
+                Event cancellations, entry fees, payments, and refunds are handled directly
+                between attendees and the event host — please discuss any payment or refund
+                matters directly with the host.
+              </p>
+            </div>
+          </div>
+
+          {hostActionError && (
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+              {hostActionError}
+            </div>
+          )}
 
           {/* Action Buttons */}
-          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-[#eef2f6]">
-            {onFocusMap && (
-              <button
-                type="button"
-                onClick={() => {
-                  onFocusMap(event);
-                  onClose();
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#dce3ea] bg-white px-4 py-2 text-xs font-semibold text-[#17324d] hover:bg-[#f3f8fb] hover:border-[#2f6f96] transition-colors cursor-pointer"
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-[#eef2f6]">
+            {/* Host Controls (Cancel anytime; Delete ONLY within configured 30 min window) */}
+            <div className="flex flex-wrap items-center gap-2">
+              {isHost && event.status !== "cancelled" && (
+                <button
+                  type="button"
+                  disabled={hostActionBusy}
+                  onClick={handleHostCancel}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <XCircle className="size-3.5" />
+                  <span>Mark Cancelled</span>
+                </button>
+              )}
+              {canHostDelete && (
+                <button
+                  type="button"
+                  disabled={hostActionBusy}
+                  onClick={handleHostDelete}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition-colors cursor-pointer disabled:opacity-50"
+                  title={`Delete available for ${remainingDeleteMins} more minute(s)`}
+                >
+                  <Trash2 className="size-3.5" />
+                  <span>Delete ({remainingDeleteMins}m left)</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 ml-auto">
+              {onFocusMap && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onFocusMap(event);
+                    onClose();
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#dce3ea] bg-white px-4 py-2 text-xs font-semibold text-[#17324d] hover:bg-[#f3f8fb] hover:border-[#2f6f96] transition-colors cursor-pointer"
+                >
+                  <Navigation className="size-3.5 text-[#2f6f96]" />
+                  <span>Focus on Map</span>
+                </button>
+              )}
+              <a
+                href={directionsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#2f6f96] px-4 py-2 text-xs font-semibold text-white hover:bg-[#24577a] transition-colors shadow-xs"
               >
-                <Navigation className="size-3.5 text-[#2f6f96]" />
-                <span>Focus on Map</span>
-              </button>
-            )}
-            <a
-              href={directionsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#2f6f96] px-4 py-2 text-xs font-semibold text-white hover:bg-[#24577a] transition-colors shadow-xs"
-            >
-              <span>Get Directions</span>
-              <ExternalLink className="size-3.5" />
-            </a>
+                <span>Get Directions</span>
+                <ExternalLink className="size-3.5" />
+              </a>
+            </div>
           </div>
         </div>
       </div>

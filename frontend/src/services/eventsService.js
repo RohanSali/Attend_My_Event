@@ -24,7 +24,6 @@ export const eventsService = {
   getMyEvents: () => api.get("/events/mine"),
   getEvent: (id) => api.get(`/events/${id}`),
   createEvent: (data) => api.post("/events", data),
-  updateEvent: (id, data) => api.patch(`/events/${id}`, data),
   cancelEvent: (id) => api.post(`/events/${id}/cancel`, {}),
   deleteEvent: (id) => api.delete(`/events/${id}`),
   recordView: (id) => api.post(`/events/${id}/view`, {}),

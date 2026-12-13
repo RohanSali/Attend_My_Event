@@ -40,6 +40,10 @@ export const STARTING_SOON_THRESHOLD_MINUTES = envNumber(
   "VITE_STARTING_SOON_THRESHOLD_MINUTES",
   45
 );
+export const HOST_DELETE_WINDOW_MINUTES = envNumber(
+  "VITE_HOST_DELETE_WINDOW_MINUTES",
+  30
+);
 export const MAX_BANNER_SIZE_MB = envNumber("VITE_MAX_BANNER_SIZE_MB", 5);
 
 export const DEFAULT_APP_CONFIG = {
@@ -52,6 +56,7 @@ export const DEFAULT_APP_CONFIG = {
   max_events_in_area_cluster: MAX_EVENTS_IN_20M_AREA,
   ended_event_grace_hours: ENDED_EVENT_GRACE_HOURS,
   starting_soon_threshold_minutes: STARTING_SOON_THRESHOLD_MINUTES,
+  host_delete_window_minutes: HOST_DELETE_WINDOW_MINUTES,
   max_banner_size_mb: MAX_BANNER_SIZE_MB,
 };
 

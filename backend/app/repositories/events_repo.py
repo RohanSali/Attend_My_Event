@@ -64,10 +64,6 @@ def is_expired_after_grace(event: Dict[str, Any], now: Optional[datetime] = None
     return ref_now > (end_dt + timedelta(hours=ENDED_EVENT_GRACE_HOURS))
 
 
-# Backwards-compatible alias
-is_expired_after_3h = is_expired_after_grace
-
-
 def _doc_to_dict(doc) -> Dict[str, Any]:
     data = doc.to_dict() or {}
     data["id"] = doc.id
@@ -108,8 +104,12 @@ def _get_user_interested_event_ids(uid: Optional[str], event_ids: List[str]) -> 
 def get_active_events_snapshot() -> List[Dict[str, Any]]:
     """Return all currently active (published, non-cancelled, non-expired) events."""
     now = _now_utc()
+    cutoff_iso = (now - timedelta(hours=ENDED_EVENT_GRACE_HOURS)).isoformat()
+    query = db.collection(EVENTS_COLLECTION).where(
+        filter=FieldFilter("end_at", ">=", cutoff_iso)
+    )
     active: List[Dict[str, Any]] = []
-    for doc in db.collection(EVENTS_COLLECTION).stream():
+    for doc in query.stream():
         ev = _doc_to_dict(doc)
         if ev.get("status") in ("cancelled", "draft"):
             continue
@@ -235,8 +235,11 @@ def delete_event(event_id: str, cleanup_banner: bool = True) -> bool:
     if not doc.exists:
         return False
     data = doc.to_dict() or {}
-    if cleanup_banner and data.get("cover_image_file_id"):
-        delete_imagekit_file(data.get("cover_image_file_id"))
+    if cleanup_banner and (data.get("cover_image_file_id") or data.get("cover_image_url")):
+        delete_imagekit_file(
+            file_id=data.get("cover_image_file_id"),
+            image_url=data.get("cover_image_url"),
+        )
     _delete_event_subcollections(ref)
     ref.delete()
     return True
@@ -256,7 +259,13 @@ def list_public_events(
     see their own hosted events even on the Free tier.
     """
     now = _now_utc()
-    docs = db.collection(EVENTS_COLLECTION).limit(limit).stream()
+    cutoff_iso = (now - timedelta(hours=ENDED_EVENT_GRACE_HOURS)).isoformat()
+    # Single-field range query skips expired historical events without composite index
+    docs = (
+        db.collection(EVENTS_COLLECTION)
+        .where(filter=FieldFilter("end_at", ">=", cutoff_iso))
+        .stream()
+    )
     events: List[Dict[str, Any]] = []
 
     for doc in docs:
@@ -267,7 +276,6 @@ def list_public_events(
             continue
         if ev.get("status") == "draft":
             continue
-        # Automatically exclude ended events after grace period (default 3h)
         if is_expired_after_grace(ev, now):
             continue
         if category and category != "All categories" and ev.get("category") != category:
@@ -291,6 +299,9 @@ def list_public_events(
 
         events.append(ev)
 
+    events.sort(key=lambda x: x.get("start_at", ""))
+    events = events[:limit]
+
     if viewer_uid and events:
         interested_ids = _get_user_interested_event_ids(
             viewer_uid, [e["id"] for e in events]
@@ -298,7 +309,6 @@ def list_public_events(
         for ev in events:
             ev["is_interested"] = ev["id"] in interested_ids
 
-    events.sort(key=lambda x: x.get("start_at", ""))
     return events
 
 
@@ -311,6 +321,12 @@ def list_host_events(host_uid: str) -> List[Dict[str, Any]]:
     return events
 
 
+def _is_inaccessible_to_viewer(ev_data: Dict[str, Any], uid: Optional[str]) -> bool:
+    if ev_data.get("visibility") == "private" or ev_data.get("status") == "draft":
+        return not uid or ev_data.get("host_uid") != uid
+    return False
+
+
 def record_unique_view(event_id: str, uid: Optional[str]) -> Optional[Dict[str, Any]]:
     """
     Increment views_count strictly once per unique authenticated user (events/{id}/views/{uid}).
@@ -321,8 +337,11 @@ def record_unique_view(event_id: str, uid: Optional[str]) -> Optional[Dict[str, 
         snap = event_ref.get()
         if not snap.exists:
             return None
+        ev_data = snap.to_dict() or {}
+        if _is_inaccessible_to_viewer(ev_data, None):
+            return {"forbidden": True}
         return {
-            "views_count": int((snap.to_dict() or {}).get("views_count", 0)),
+            "views_count": int(ev_data.get("views_count", 0)),
             "counted": False,
         }
 
@@ -334,7 +353,10 @@ def record_unique_view(event_id: str, uid: Optional[str]) -> Optional[Dict[str, 
         ev_snap = event_ref.get(transaction=txn)
         if not ev_snap.exists:
             return None
-        current_count = int((ev_snap.to_dict() or {}).get("views_count", 0))
+        ev_data = ev_snap.to_dict() or {}
+        if _is_inaccessible_to_viewer(ev_data, uid):
+            return {"forbidden": True}
+        current_count = int(ev_data.get("views_count", 0))
         v_snap = view_ref.get(transaction=txn)
         if v_snap.exists:
             return {"views_count": current_count, "counted": False}
@@ -356,8 +378,11 @@ def record_unique_share(event_id: str, uid: Optional[str]) -> Optional[Dict[str,
         snap = event_ref.get()
         if not snap.exists:
             return None
+        ev_data = snap.to_dict() or {}
+        if _is_inaccessible_to_viewer(ev_data, None):
+            return {"forbidden": True}
         return {
-            "shares_count": int((snap.to_dict() or {}).get("shares_count", 0)),
+            "shares_count": int(ev_data.get("shares_count", 0)),
             "counted": False,
         }
 
@@ -369,7 +394,10 @@ def record_unique_share(event_id: str, uid: Optional[str]) -> Optional[Dict[str,
         ev_snap = event_ref.get(transaction=txn)
         if not ev_snap.exists:
             return None
-        current_count = int((ev_snap.to_dict() or {}).get("shares_count", 0))
+        ev_data = ev_snap.to_dict() or {}
+        if _is_inaccessible_to_viewer(ev_data, uid):
+            return {"forbidden": True}
+        current_count = int(ev_data.get("shares_count", 0))
         s_snap = share_ref.get(transaction=txn)
         if s_snap.exists:
             return {"shares_count": current_count, "counted": False}
@@ -397,6 +425,10 @@ def toggle_interested(
         if not ev_snap.exists:
             return None
         ev_data = ev_snap.to_dict() or {}
+        if _is_inaccessible_to_viewer(ev_data, uid):
+            return {"forbidden": True}
+        if ev_data.get("status") == "cancelled":
+            return {"cancelled": True}
         current_count = int(ev_data.get("interested_count", 0))
         int_snap = interest_ref.get(transaction=txn)
         if int_snap.exists:
@@ -517,7 +549,10 @@ def delete_events_by_month(month: str, basis: str = "start_at") -> Dict[str, int
     for ev in matches:
         event_id = ev["id"]
         file_id = ev.get("cover_image_file_id")
-        if file_id and delete_imagekit_file(file_id):
+        image_url = ev.get("cover_image_url")
+        if (file_id or image_url) and delete_imagekit_file(
+            file_id=file_id, image_url=image_url
+        ):
             deleted_banners += 1
         ref = db.collection(EVENTS_COLLECTION).document(event_id)
         _delete_event_subcollections(ref)

@@ -10,7 +10,7 @@ import { subscribeToAuthChanges } from "../services/authService";
 import { userService } from "../services/userService";
 import { FREE_RADIUS_METERS } from "../constants/events";
 
-export const AuthContext = createContext(null);
+const AuthContext = createContext(null);
 
 const DEFAULT_SUBSCRIPTION = {
   tier: "free",
@@ -102,13 +102,6 @@ export function AuthProvider({ children }) {
     }
   }, [user]);
 
-  const refreshClaims = useCallback(async () => {
-    if (!user) return false;
-    const isAdminNow = await readTokenClaims(user, true);
-    await refreshProfile();
-    return isAdminNow;
-  }, [user, readTokenClaims, refreshProfile]);
-
   const changeSubscriptionTier = useCallback(
     async (tier) => {
       if (!user) throw new Error("Sign in required.");
@@ -138,7 +131,6 @@ export function AuthProvider({ children }) {
         isAdmin,
         loading,
         refreshProfile,
-        refreshClaims,
         changeSubscriptionTier,
       }}
     >

@@ -1,6 +1,11 @@
 **__pycache__/
+*.py[cod]
+.venv/
 venv/
-events.sqlite3
+.env
+.env.*
+!.env.example
 *.sqlite3
-**service-account.json
+service-account.json
+**/service-account.json
 **firestore.rules

@@ -1,10 +1,22 @@
 from datetime import datetime
 from typing import Dict, List, Literal, Optional
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 REGISTRATION_MODES = Literal["none", "in_app", "external", "contact_host"]
 VISIBILITY_MODES = Literal["public", "private"]
 EVENT_STATUS_MODES = Literal["draft", "published", "cancelled"]
+
+
+def _validate_http_url(value: Optional[str]) -> Optional[str]:
+    if value is None:
+        return None
+    cleaned = value.strip()
+    if not cleaned:
+        return None
+    lower = cleaned.lower()
+    if not (lower.startswith("https://") or lower.startswith("http://")):
+        raise ValueError("URL must start with https:// or http://.")
+    return cleaned
 
 
 class GeoPoint(BaseModel):
@@ -34,6 +46,11 @@ class EventBase(BaseModel):
     currency: Optional[str] = Field(default="INR", max_length=10)
     payment_instructions: Optional[str] = Field(default=None, max_length=2000)
     contact_details: Optional[str] = Field(default=None, max_length=1000)
+
+    @field_validator("cover_image_url", "registration_url")
+    @classmethod
+    def check_urls(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_http_url(v)
 
 
 class EventCreate(EventBase):
@@ -65,8 +82,13 @@ class EventUpdate(BaseModel):
     fee_amount: Optional[float] = None
     currency: Optional[str] = None
     payment_instructions: Optional[str] = None
-    contact_details: Optional[str] = None
+    contact_details: Optional[str] = Field(default=None, max_length=1000)
     status: Optional[EVENT_STATUS_MODES] = None
+
+    @field_validator("cover_image_url", "registration_url")
+    @classmethod
+    def check_update_urls(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_http_url(v)
 
 
 class EventResponse(BaseModel):

@@ -1,5 +1,5 @@
 from typing import Literal, Optional
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 SUBSCRIPTION_TIER = Literal["free", "paid"]
 
@@ -27,7 +27,20 @@ class ProfileUpdate(BaseModel):
     city: Optional[str] = Field(default=None, max_length=120)
     age: Optional[int] = Field(default=None, ge=1, le=120)
     bio: Optional[str] = Field(default=None, max_length=1000)
-    photo_url: Optional[str] = None
+    photo_url: Optional[str] = Field(default=None, max_length=2000)
+
+    @field_validator("photo_url")
+    @classmethod
+    def validate_photo_url(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        if not cleaned:
+            return ""
+        lower = cleaned.lower()
+        if not (lower.startswith("https://") or lower.startswith("http://")):
+            raise ValueError("photo_url must start with https:// or http://.")
+        return cleaned
 
 
 class ProfileResponse(BaseModel):

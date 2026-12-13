@@ -3,6 +3,7 @@ from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from app.core.security import require_admin
 from app.repositories import events_repo, users_repo
+from app.services.imagekit_service import delete_imagekit_file
 from app.schemas.events import (
     EventCreate,
     EventResponse,
@@ -19,7 +20,7 @@ MONTH_PATTERN = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 def _validate_month(month: str) -> str:
     if not MONTH_PATTERN.match(month):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             detail={
                 "code": "INVALID_MONTH_FORMAT",
                 "message": "Month must be formatted as YYYY-MM (e.g. 2026-12).",
@@ -120,15 +121,47 @@ def admin_update_event(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "NOT_FOUND", "message": "Event not found."},
         )
+    raw_updates = body.model_dump(mode="json", exclude_unset=True)
+    nullable_fields = {"cover_image_url", "cover_image_file_id", "registration_url"}
     updates = {
         k: v
-        for k, v in body.model_dump(mode="json", exclude_unset=True).items()
-        if v is not None
+        for k, v in raw_updates.items()
+        if v is not None or k in nullable_fields
     }
     if body.start_at:
         updates["start_at"] = body.start_at.isoformat()
     if body.end_at:
         updates["end_at"] = body.end_at.isoformat()
+
+    eff_start = events_repo._parse_iso(updates.get("start_at") or ev.get("start_at"))
+    eff_end = events_repo._parse_iso(updates.get("end_at") or ev.get("end_at"))
+    if eff_start and eff_end and eff_end <= eff_start:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "INVALID_SCHEDULE",
+                "message": "Event end time must be strictly after the start time.",
+            },
+        )
+
+    # Clean up old ImageKit banner if admin replaced or cleared cover_image_url
+    old_file_id = ev.get("cover_image_file_id")
+    old_url = ev.get("cover_image_url")
+    if (
+        "cover_image_url" in updates
+        and updates.get("cover_image_url") != old_url
+        and (old_file_id or old_url)
+    ):
+        delete_imagekit_file(file_id=old_file_id, image_url=old_url)
+        if not updates.get("cover_image_url"):
+            updates["cover_image_file_id"] = None
+
+    if "status" in updates:
+        if updates["status"] == "cancelled" and ev.get("status") != "cancelled":
+            updates["cancelled_at"] = events_repo._now_iso()
+        elif updates["status"] != "cancelled":
+            updates["cancelled_at"] = None
+
     if body.location:
         updates["location"] = {"lat": body.location.lat, "lng": body.location.lng}
 

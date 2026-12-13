@@ -24,20 +24,18 @@ export default function Footer() {
           </span>
         </button>
 
-        <div className="flex items-center gap-4 text-[11px]">
+        <div className="flex flex-wrap items-center justify-center sm:justify-end gap-x-3 gap-y-1 text-[11px] text-center sm:text-right">
           {user && (
             <button
               type="button"
               onClick={() => navigate("/subscription")}
-              className="hover:text-[#17324d] transition-colors cursor-pointer"
+              className="font-medium text-[#2f6f96] hover:text-[#17324d] transition-colors cursor-pointer"
             >
               Subscription
             </button>
           )}
-          <span>Host-managed payments & local discovery.</span>
-          <span className="hidden sm:inline text-[#a0aebc]">•</span>
-          <span className="hidden sm:inline font-medium text-[#556575]">
-            Show up for something good.
+          <span className="text-[#556575]">
+            AttendMyEvent is a platform for connecting people — event cancellations, payments &amp; refunds are handled directly with the host.
           </span>
         </div>
       </div>

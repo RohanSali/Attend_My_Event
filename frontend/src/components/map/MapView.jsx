@@ -34,6 +34,7 @@ export default function MapView({
   clusterDiameterMeters = 20,
   selectedEvent,
   onSelectEvent,
+  onClearSelection,
   isPickerMode = false,
   pickerLocation,
   onPickLocation,
@@ -103,6 +104,8 @@ export default function MapView({
         onPickLocation({ lat: e.latlng.lat, lng: e.latlng.lng });
       } else if (isAreaPinMode && onPinSearchArea) {
         onPinSearchArea({ lat: e.latlng.lat, lng: e.latlng.lng });
+      } else if (onClearSelection) {
+        onClearSelection();
       }
     }
 
@@ -110,7 +113,7 @@ export default function MapView({
     return () => {
       map.off("click", handleMapClick);
     };
-  }, [isPickerMode, onPickLocation, isAreaPinMode, onPinSearchArea]);
+  }, [isPickerMode, onPickLocation, isAreaPinMode, onPinSearchArea, onClearSelection]);
 
   // Toggle crosshair cursor cleanly during pin modes
   useEffect(() => {
@@ -124,7 +127,7 @@ export default function MapView({
     const map = mapInstanceRef.current;
     if (!map || isPickerMode) return;
     const activeCenter = centerCoords || userCoords;
-    if (!activeCenter?.lat || !activeCenter?.lng) return;
+    if (activeCenter?.lat == null || activeCenter?.lng == null) return;
 
     if (radiusCircleRef.current) {
       radiusCircleRef.current.remove();
@@ -189,7 +192,7 @@ export default function MapView({
   // Render live user blue GPS dot
   useEffect(() => {
     const map = mapInstanceRef.current;
-    if (!map || !userCoords?.lat || !userCoords?.lng) return;
+    if (!map || userCoords?.lat == null || userCoords?.lng == null) return;
 
     if (userMarkerRef.current) {
       userMarkerRef.current.remove();
@@ -440,15 +443,19 @@ export default function MapView({
     });
   }, [events, selectedEvent, onSelectEvent, isPickerMode, isAreaPinMode, onPinSearchArea, nowTick]);
 
-  // Smooth pan to selected event
+  // Smooth pan to selected event (or close popup when deselected)
   useEffect(() => {
     const map = mapInstanceRef.current;
+    if (!map || isPickerMode || isAreaPinMode) return;
+
+    if (!selectedEvent) {
+      map.closePopup();
+      return;
+    }
+
     if (
-      !map ||
-      isPickerMode ||
-      isAreaPinMode ||
-      selectedEvent?.location?.lat === undefined ||
-      selectedEvent?.location?.lng === undefined
+      selectedEvent.location?.lat === undefined ||
+      selectedEvent.location?.lng === undefined
     )
       return;
 
@@ -460,7 +467,7 @@ export default function MapView({
   function handleLocateMe() {
     const map = mapInstanceRef.current;
     const target = userCoords || centerCoords;
-    if (!map || !target?.lat || !target?.lng) return;
+    if (!map || target?.lat == null || target?.lng == null) return;
     map.flyTo([target.lat, target.lng], zoomForRadius(radiusMeters), { duration: 0.8 });
   }
 

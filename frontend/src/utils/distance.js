@@ -41,7 +41,7 @@ export function formatDistance(km) {
 }
 
 export function sortEventsByProximity(events, userCoords) {
-  if (!userCoords || !userCoords.lat || !userCoords.lng) {
+  if (!userCoords || userCoords.lat == null || userCoords.lng == null) {
     // If no user location, sort by start_at
     return [...events].sort(
       (a, b) => new Date(a.start_at || 0) - new Date(b.start_at || 0)

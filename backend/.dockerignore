@@ -4,7 +4,12 @@ __pycache__/
 .venv/
 venv/
 .env
+.env.*
+service-account.json
 **/service-account.json
+**firestore.rules
+*.sqlite3
 .git/
 .pytest_cache/
 .mypy_cache/
+tests/

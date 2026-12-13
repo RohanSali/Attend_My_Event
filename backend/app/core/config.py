@@ -40,6 +40,7 @@ AREA_CLUSTER_RADIUS_METERS: float = AREA_CLUSTER_DIAMETER_METERS / 2.0
 MAX_EVENTS_IN_AREA_CLUSTER: int = _get_int("MAX_EVENTS_IN_AREA_CLUSTER", 5, minimum=1)
 ENDED_EVENT_GRACE_HOURS: float = _get_float("ENDED_EVENT_GRACE_HOURS", 3.0, minimum=0.0)
 STARTING_SOON_THRESHOLD_MINUTES: int = _get_int("STARTING_SOON_THRESHOLD_MINUTES", 45, minimum=5)
+HOST_DELETE_WINDOW_MINUTES: int = _get_int("HOST_DELETE_WINDOW_MINUTES", 30, minimum=1)
 
 # Uploads
 MAX_BANNER_SIZE_MB: int = _get_int("MAX_BANNER_SIZE_MB", 5, minimum=1)
@@ -58,5 +59,6 @@ def get_public_config() -> Dict[str, Any]:
         "max_events_in_area_cluster": MAX_EVENTS_IN_AREA_CLUSTER,
         "ended_event_grace_hours": ENDED_EVENT_GRACE_HOURS,
         "starting_soon_threshold_minutes": STARTING_SOON_THRESHOLD_MINUTES,
+        "host_delete_window_minutes": HOST_DELETE_WINDOW_MINUTES,
         "max_banner_size_mb": MAX_BANNER_SIZE_MB,
     }

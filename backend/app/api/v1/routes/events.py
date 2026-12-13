@@ -1,9 +1,11 @@
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from app.core.config import (
     AREA_CLUSTER_DIAMETER_METERS,
     FREE_TIER_MAX_ACTIVE_EVENTS,
     FREE_TIER_RADIUS_METERS,
+    HOST_DELETE_WINDOW_MINUTES,
     PRO_OFFER_PRICE_INR,
 )
 from app.core.security import (
@@ -18,7 +20,6 @@ from app.schemas.events import (
     EngagementResponse,
     EventCreate,
     EventResponse,
-    EventUpdate,
 )
 
 router = APIRouter(prefix="/events", tags=["events"])
@@ -172,58 +173,6 @@ def create_event(
     )
 
 
-@router.patch("/{event_id}", response_model=EventResponse)
-def update_event(
-    event_id: str,
-    body: EventUpdate,
-    user: dict = Depends(get_current_user),
-) -> dict:
-    """Update event by its owner or admin."""
-    ev = events_repo.get_event(event_id)
-    if not ev:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={"code": "NOT_FOUND", "message": "Event not found."},
-        )
-    _assert_owner_or_admin(ev, user)
-
-    updates = {
-        k: v
-        for k, v in body.model_dump(mode="json", exclude_unset=True).items()
-        if v is not None
-    }
-    if body.start_at:
-        updates["start_at"] = body.start_at.isoformat()
-    if body.end_at:
-        updates["end_at"] = body.end_at.isoformat()
-    if body.location:
-        density = events_repo.check_20m_area_density(
-            lat=body.location.lat,
-            lng=body.location.lng,
-            exclude_event_id=event_id,
-        )
-        if not density["can_host"]:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={
-                    "code": "AREA_EVENT_LIMIT_REACHED",
-                    "message": (
-                        f"Maximum {density['max_allowed']} active events are allowed within any "
-                        f"{int(AREA_CLUSTER_DIAMETER_METERS)}-meter area."
-                    ),
-                },
-            )
-        updates["location"] = {"lat": body.location.lat, "lng": body.location.lng}
-
-    updated = events_repo.update_event(event_id, updates)
-    if not updated:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail={"code": "UPDATE_FAILED", "message": "Failed to update event."},
-        )
-    return updated
-
-
 @router.post("/{event_id}/cancel", response_model=EventResponse)
 def cancel_event(
     event_id: str,
@@ -257,6 +206,24 @@ def delete_event(
             detail={"code": "NOT_FOUND", "message": "Event not found."},
         )
     _assert_owner_or_admin(ev, user)
+
+    # Non-admin hosts may only delete an event within HOST_DELETE_WINDOW_MINUTES (default 30 min) of listing
+    if not is_admin_claims(user):
+        created_dt = events_repo._parse_iso(ev.get("created_at"))
+        if created_dt and datetime.now(timezone.utc) > (
+            created_dt + timedelta(minutes=HOST_DELETE_WINDOW_MINUTES)
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "code": "DELETE_WINDOW_EXPIRED",
+                    "message": (
+                        f"Events can only be deleted within {HOST_DELETE_WINDOW_MINUTES} minutes "
+                        "of listing. You can still mark this event as cancelled."
+                    ),
+                },
+            )
+
     events_repo.delete_event(event_id, cleanup_banner=True)
 
 
@@ -275,6 +242,11 @@ def record_event_view(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "NOT_FOUND", "message": "Event not found."},
         )
+    if res.get("forbidden"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "FORBIDDEN", "message": "This event is private or unavailable."},
+        )
     return {"event_id": event_id, "views_count": res["views_count"]}
 
 
@@ -289,6 +261,11 @@ def record_event_share(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "NOT_FOUND", "message": "Event not found."},
+        )
+    if res.get("forbidden"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "FORBIDDEN", "message": "This event is private or unavailable."},
         )
     return {"event_id": event_id, "shares_count": res["shares_count"]}
 
@@ -310,6 +287,16 @@ def toggle_event_interested(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "NOT_FOUND", "message": "Event not found."},
+        )
+    if res.get("forbidden"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "FORBIDDEN", "message": "This event is private or unavailable."},
+        )
+    if res.get("cancelled"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "EVENT_CANCELLED", "message": "Cannot RSVP to a cancelled event."},
         )
     return {
         "event_id": event_id,
